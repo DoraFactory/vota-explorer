@@ -5,9 +5,12 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        yes: '#3fb68b',
-        no: '#ff5353',
-        info: '#00b2ff',
+        // yes: '#3fb68b',
+        // no: '#ff5353',
+        // info: '#00b2ff',
+        yes: '#00B28F',
+        no: '#CC0021',
+        info: '#7B7B9D',
         main: 'var(--text-main)',
         secondary: 'var(--text-secondary)',
         active: 'var(--bg-active)',
@@ -20,13 +23,15 @@ module.exports = {
       {
         light: {
           ...require('daisyui/src/theming/themes')['[data-theme=light]'],
-          primary: '#666cff',
+          // primary: '#666cff',
+          primary: '#ff6500',
         },
       },
       {
         dark: {
           ...require('daisyui/src/theming/themes')['[data-theme=dark]'],
-          primary: '#666cff',
+          // primary: '#666cff',
+          primary: '#ff6500',
           'base-100': '#2a334c',
           'base-200': '#252d37'
         },
