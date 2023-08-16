@@ -17,7 +17,7 @@
         >Dora Factory</a
       >
     </div>
-    <div
+    <!-- <div
       class="hidden md:!block"
     >
       <a
@@ -32,6 +32,6 @@
         target="noopener noreferrer"
         >Github</a
       >
-    </div>
+    </div> -->
   </footer>
 </template>
