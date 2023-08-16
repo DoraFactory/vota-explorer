@@ -71,6 +71,7 @@ export const useBlockchain = defineStore('blockchain', {
         } else {
           // document.body.style.setProperty('--p', '237.65 100% 70%');
           document.body.style.setProperty('--p', '24 100% 50%');
+          document.body.style.setProperty('--pf', '24 100% 45%');
         }
         currNavItem = [
           {
