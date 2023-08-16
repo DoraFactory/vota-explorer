@@ -17,6 +17,8 @@ CHANGELOG
 
 ### Added
 + Docs: Add [Changelog](https://github.com/DoraFactory/maci-explorer/blob/dev/CHANGELOG.md).
++ Feat (breaking): Redirect the root to /dora.
+	https://github.com/DoraFactory/maci-explorer/blob/a128e4d2f0f48d01aae7060206f99816122847fe/src/router/index.ts#L12-L15
 
 ### Changed
 * Feat: Update favicon per Dora Factory branding guidelines.
