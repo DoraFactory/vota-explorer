@@ -2,10 +2,10 @@
     "chain_name": "dora",
     "coingecko": "",
     "api": [
-       "https://vota-testnet-rest.dorafactory.org"
+       "https://vota-rest.dorafactory.org"
     ],
     "rpc": [
-       "https://vota-testnet-rpc.dorafactory.org"
+       "https://vota-rpc.dorafactory.org"
     ],
     "snapshot_provider": "",
     "coin_type": "118",
@@ -14,9 +14,9 @@
     "logo": "/logos/dora.png",
     "assets": [
         {
-            "base": "uDORA",
+            "base": "peaka",
             "symbol": "DORA",
-            "exponent": "6",
+            "exponent": "18",
             "coingecko_id": "",
             "logo": "/logos/dora.png"
         }
