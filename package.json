@@ -1,6 +1,6 @@
 {
-  "name": "ping.pub",
-  "version": "3.0.0",
+  "name": "vota-explorer",
+  "version": "1.0.0-alpha",
   "private": true,
   "target": "",
   "scripts": {

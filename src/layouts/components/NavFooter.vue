@@ -11,13 +11,13 @@
       By&nbsp;
       <a
         class="link link-primary no-underline"
-        href="https://ping.pub"
+        href="https://dorafactory.org"
         target="_blank"
         rel="noopener noreferrer"
-        >Ping.pub</a
+        >Dora Factory</a
       >
     </div>
-    <div
+    <!-- <div
       class="hidden md:!block"
     >
       <a
@@ -32,6 +32,6 @@
         target="noopener noreferrer"
         >Github</a
       >
-    </div>
+    </div> -->
   </footer>
 </template>
