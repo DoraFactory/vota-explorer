@@ -49,4 +49,4 @@ jobs:
         SUFFIX: ${{ fromJson('["-prod -n webapp", "-dev"]')[github.ref_name == 'dev'] }}
       run: |
         aws eks update-kubeconfig --region  ap-southeast-1 --name ${{ secrets.EKS_CLUSTER }}
-        kubectl rollout restart deploy maci-explorer$SUFFIX
+        kubectl rollout restart deploy vota-explorer$SUFFIX
