@@ -233,10 +233,11 @@ export const useFormatter = defineStore('formatter', {
             } 
           });
           // hack for small assets, {exponent:0, denom: 'peaka'}
-          let amt_log = Math.floor(Math.log10(amount));
+          let amt_log = amount < 10 ? 0 : Math.floor(Math.log10(amount));
+          let show_min = amt_log > 1 && amt_log < unit.exponent-3;
           if (unit && unit.exponent > 0) {
-            amount = amt_log < unit.exponent-3 ? amount : amount / Math.pow(10, unit.exponent || 6);
-            denom = amt_log < unit.exponent-3 ? 'peaka' : unit.denom.toUpperCase();
+            amount = show_min ? amount : amount / Math.pow(10, unit.exponent || 6);
+            denom = show_min ? 'peaka' : unit.denom.toUpperCase();
           }
         }
         return `${numeral(amount).format(fmt)} ${
