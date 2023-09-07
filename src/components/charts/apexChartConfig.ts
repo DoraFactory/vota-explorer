@@ -1,7 +1,8 @@
-import { useBlockchain } from '@/stores';
+import { useBlockchain, useFormatter } from '@/stores';
 import numeral from 'numeral';
 
 const chainStore = useBlockchain()
+const format = useFormatter()
 
 const themeColors = (theme: string) => {
   if (theme === 'light') {
@@ -307,7 +308,8 @@ export const getDonutChartConfig = (
             value: {
               fontSize: '1.5rem',
               color: themeSecondaryTextColor,
-              formatter: (val: string) => `${parseInt(val, 10)}`,
+              // formatter: (val: string) => `${parseInt(val, 10)}`,
+              formatter: (val: string) => `${format.formatToken({denom:'peaka', amount: val})}`
             },
             total: {
               show: false,

@@ -230,11 +230,13 @@ export const useFormatter = defineStore('formatter', {
           conf.denom_units.forEach((x) => {
             if (x.exponent >= unit.exponent) {
               unit = x;
-            }
+            } 
           });
+          // hack for small assets, {exponent:0, denom: 'peaka'}
+          let amt_log = Math.floor(Math.log10(amount));
           if (unit && unit.exponent > 0) {
-            amount = amount / Math.pow(10, unit.exponent || 6);
-            denom = unit.denom.toUpperCase();
+            amount = amt_log < unit.exponent-3 ? amount : amount / Math.pow(10, unit.exponent || 6);
+            denom = amt_log < unit.exponent-3 ? 'peaka' : unit.denom.toUpperCase();
           }
         }
         return `${numeral(amount).format(fmt)} ${
