@@ -39,9 +39,9 @@ export const useIndexModule = defineStore("module-index", {
         market_cap_rank: 0,
         links: {
           twitter_screen_name: "dorafactory",
-          homepage: [] as string[],
+          homepage: ["https://dorafactory.org"],
           repos_url: {
-            github: ["https://dorafactory.org/doravota"],
+            github: ["https://github.com/dorafactory"],
           },
           telegram_channel_identifier: "dorafactory",
         },
@@ -166,16 +166,23 @@ export const useIndexModule = defineStore("module-index", {
           change: 0,
         },
         {
-          title: "Supply",
-          color: "success",
-          icon: "mdi-currency-usd",
+          title: 'Max Supply',
+          color: 'success',
+          icon: 'mdi-currency-usd',
           stats: formatter.formatTokenAmount(bank.supply),
           change: 0,
         },
         {
-          title: "Bonded Tokens",
-          color: "warning",
-          icon: "mdi-lock",
+          title: 'Circulating Supply',
+          color: 'success',
+          icon: 'mdi-currency-usd',
+          stats: formatter.formatTokenAmount(bank.circulateSupply),
+          change: 0,
+        },
+        {
+          title: 'Bonded Tokens',
+          color: 'warning',
+          icon: 'mdi-lock',
           stats: formatter.formatTokenAmount({
             // @ts-ignore
             amount: this.pool.bonded_tokens,
@@ -190,18 +197,18 @@ export const useIndexModule = defineStore("module-index", {
           stats: formatter.formatDecimalToPercent(mintStore.inflation),
           change: 0,
         },
-        {
-          title: "Community Pool",
-          color: "primary",
-          icon: "mdi-bank",
-          stats: formatter.formatTokens(
-            // @ts-ignore
-            this.communityPool?.filter(
-              (x: Coin) => x.denom === staking.params.bond_denom
-            )
-          ),
-          change: 0,
-        },
+        // {
+        //   title: "Community Pool",
+        //   color: "primary",
+        //   icon: "mdi-bank",
+        //   stats: formatter.formatTokens(
+        //     // @ts-ignore
+        //     this.communityPool?.filter(
+        //       (x: Coin) => x.denom === staking.params.bond_denom
+        //     )
+        //   ),
+        //   change: 0,
+        // },
       ];
     },
 

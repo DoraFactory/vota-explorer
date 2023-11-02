@@ -254,7 +254,7 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
   // tx
   async getTxsBySender(sender: string, page?: PageRequest) {
     if(!page) page = new PageRequest()
-    const query = `?order_by=ORDER_BY_DESC&events=message.sender='${sender}'`;
+    const query = `?events=message.sender='${sender}'`;
     return this.request(this.registry.tx_txs, {}, query);
   }
   // query ibc sending msgs
