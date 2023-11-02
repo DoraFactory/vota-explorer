@@ -5,45 +5,45 @@ import {
   useBankStore,
   useFormatter,
   useGovStore,
-} from '@/stores';
-import { useDistributionStore } from '@/stores/useDistributionStore';
-import { useMintStore } from '@/stores/useMintStore';
-import { useStakingStore } from '@/stores/useStakingStore';
-import type { Coin, Tally } from '@/types';
-import numeral from 'numeral';
-import { defineStore } from 'pinia';
+} from "@/stores";
+import { useDistributionStore } from "@/stores/useDistributionStore";
+import { useMintStore } from "@/stores/useMintStore";
+import { useStakingStore } from "@/stores/useStakingStore";
+import type { Coin, Tally } from "@/types";
+import numeral from "numeral";
+import { defineStore } from "pinia";
 
 export function colorMap(color: string) {
   switch (color) {
-    case 'yellow':
-      return 'warning';
-    case 'green':
-      return 'success';
+    case "yellow":
+      return "warning";
+    case "green":
+      return "success";
     default:
-      return 'secondary';
+      return "secondary";
   }
 }
 
-export const useIndexModule = defineStore('module-index', {
+export const useIndexModule = defineStore("module-index", {
   state: () => {
     return {
       days: 14,
       tickerIndex: 0,
       coinInfo: {
-        name: '',
-        symbol: '',
+        name: "",
+        symbol: "",
         description: {
-          en: '',
+          en: "",
         },
         categories: [] as string[],
         market_cap_rank: 0,
         links: {
-          twitter_screen_name: '',
+          twitter_screen_name: "dorafactory",
           homepage: [] as string[],
           repos_url: {
-            github: [],
+            github: ["https://dorafactory.org/doravota"],
           },
-          telegram_channel_identifier: '',
+          telegram_channel_identifier: "dorafactory",
         },
         market_data: {
           price_change_percentage_24h: 0,
@@ -87,46 +87,46 @@ export const useIndexModule = defineStore('module-index', {
       return useBankStore();
     },
     twitter(): string {
-      if(!this.coinInfo?.links?.twitter_screen_name) return ""
+      if (!this.coinInfo?.links?.twitter_screen_name) return "";
       return `https://twitter.com/${this.coinInfo?.links.twitter_screen_name}`;
     },
     homepage(): string {
-      if(!this.coinInfo?.links?.homepage) return ""
+      if (!this.coinInfo?.links?.homepage) return "";
       const [page1, page2, page3] = this.coinInfo?.links?.homepage;
       return page1 || page2 || page3;
     },
     github(): string {
-      if(!this.coinInfo?.links?.repos_url) return ""
+      if (!this.coinInfo?.links?.repos_url) return "";
       const [page1, page2, page3] = this.coinInfo?.links?.repos_url?.github;
       return page1 || page2 || page3;
     },
     telegram(): string {
-      if(!this.coinInfo?.links?.homepage) return ""
+      if (!this.coinInfo?.links?.homepage) return "";
       return `https://t.me/${this.coinInfo?.links.telegram_channel_identifier}`;
     },
 
     priceChange(): string {
-      if(!this.coinInfo?.market_data?.price_change_percentage_24h) return ""
+      if (!this.coinInfo?.market_data?.price_change_percentage_24h) return "";
       const change =
         this.coinInfo?.market_data?.price_change_percentage_24h || 0;
-      return numeral(change).format('+0.[00]');
+      return numeral(change).format("+0.[00]");
     },
 
     priceColor(): string {
-      if(!this.coinInfo?.market_data?.price_change_percentage_24h) return ""
+      if (!this.coinInfo?.market_data?.price_change_percentage_24h) return "";
       const change =
         this.coinInfo?.market_data?.price_change_percentage_24h || 0;
       switch (true) {
         case change > 0:
-          return 'text-success';
+          return "text-success";
         case change < 0:
-          return 'text-error';
+          return "text-error";
         default:
-          return '';
+          return "";
       }
     },
     trustColor(): string {
-      if(!this.coinInfo?.tickers) return ""
+      if (!this.coinInfo?.tickers) return "";
       const change = this.coinInfo?.tickers[this.tickerIndex]?.trust_score;
       return change;
     },
@@ -137,8 +137,8 @@ export const useIndexModule = defineStore('module-index', {
     },
 
     proposals() {
-      const gov = useGovStore()
-      return gov.proposals['2']
+      const gov = useGovStore();
+      return gov.proposals["2"];
     },
 
     stats() {
@@ -150,30 +150,32 @@ export const useIndexModule = defineStore('module-index', {
 
       return [
         {
-          title: 'Height',
-          color: 'primary',
-          icon: 'mdi-pound',
+          title: "Height",
+          color: "primary",
+          icon: "mdi-pound",
           stats: String(base?.latest?.block?.header?.height || 0),
           change: 0,
         },
         {
-          title: 'Validators',
-          color: 'error',
-          icon: 'mdi-human-queue',
-          stats: String(base?.latest?.block?.last_commit?.signatures.length || 0),
+          title: "Validators",
+          color: "error",
+          icon: "mdi-human-queue",
+          stats: String(
+            base?.latest?.block?.last_commit?.signatures.length || 0
+          ),
           change: 0,
         },
         {
-          title: 'Supply',
-          color: 'success',
-          icon: 'mdi-currency-usd',
+          title: "Supply",
+          color: "success",
+          icon: "mdi-currency-usd",
           stats: formatter.formatTokenAmount(bank.supply),
           change: 0,
         },
         {
-          title: 'Bonded Tokens',
-          color: 'warning',
-          icon: 'mdi-lock',
+          title: "Bonded Tokens",
+          color: "warning",
+          icon: "mdi-lock",
           stats: formatter.formatTokenAmount({
             // @ts-ignore
             amount: this.pool.bonded_tokens,
@@ -182,16 +184,16 @@ export const useIndexModule = defineStore('module-index', {
           change: 0,
         },
         {
-          title: 'Inflation',
-          color: 'success',
-          icon: 'mdi-chart-multiple',
+          title: "Inflation",
+          color: "success",
+          icon: "mdi-chart-multiple",
           stats: formatter.formatDecimalToPercent(mintStore.inflation),
           change: 0,
         },
         {
-          title: 'Community Pool',
-          color: 'primary',
-          icon: 'mdi-bank',
+          title: "Community Pool",
+          color: "primary",
+          icon: "mdi-bank",
           stats: formatter.formatTokens(
             // @ts-ignore
             this.communityPool?.filter(
@@ -207,8 +209,8 @@ export const useIndexModule = defineStore('module-index', {
       this.tickerIndex = 0;
       // @ts-ignore
       const [firstAsset] = this.blockchain?.assets || [];
-      return firstAsset.coingecko_id
-    }
+      return firstAsset.coingecko_id;
+    },
   },
   actions: {
     async loadDashboard() {
