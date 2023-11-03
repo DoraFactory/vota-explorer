@@ -58,7 +58,7 @@ const hdPath = computed(() => {
 <route>
     {
       meta: {
-        i18n: 'widget',
+        i18n: '', // no name will NOT display
         order: 300
       }
     }

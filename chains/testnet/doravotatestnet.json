@@ -1,11 +1,11 @@
 {
-    "chain_name": "dora",
+    "chain_name": "doravotatestnet",
     "coingecko": "",
     "api": [
-       "https://vota-rest.dorafactory.org"
+       "https://vota-testnet-rest.dorafactory.org"
     ],
     "rpc": [
-       "https://vota-rpc.dorafactory.org"
+       "https://vota-testnet-rpc.dorafactory.org"
     ],
     "snapshot_provider": "",
     "coin_type": "118",

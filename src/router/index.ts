@@ -11,7 +11,7 @@ const router = createRouter({
     ...setupLayouts(routes),
     {
       path: '',
-      redirect: '/dora'
+      redirect: '/doravota'
     }
   ],
 });
