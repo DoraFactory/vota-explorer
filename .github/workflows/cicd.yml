@@ -19,10 +19,12 @@ jobs:
       with:
         node-version: '16'
     - name: Run local build
+      env:
+        BLDCMD: ${{ fromJson('["yarn build", "yarn dev-build"]')[github.ref_name == 'dev'] }}
       run: |
         npm install --global yarn
         yarn install
-        CI=false yarn build
+        CI=false $BLDCMD
     - name: Build image
       env:
         BUILD_ARG:  ${{ github.ref_name }}
