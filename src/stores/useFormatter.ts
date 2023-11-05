@@ -100,6 +100,13 @@ export const useFormatter = defineStore('formatter', {
     showChanges(v?: number) {
       return v!==0 ? numeral(v).format("+0,0.[00]"): ""
     },
+    showTokenChanges(v?: number) {
+      let n = 0
+      if(v && v !== 0) {
+        n = v / 1000000000000
+      }
+      return n!==0 ? n +" DORA": ""
+    },
     tokenValue(token?: Coin) {
       if(token) {
         return numeral(this.tokenValueNumber(token)).format("0,0.[00]")

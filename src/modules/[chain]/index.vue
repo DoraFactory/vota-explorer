@@ -69,11 +69,6 @@ const comLinks = [
     href: store.twitter,
   },
   {
-    name: 'Telegram',
-    icon: 'mdi-telegram',
-    href: store.telegram,
-  },
-  {
     name: 'Github',
     icon: 'mdi-github',
     href: store.github,
