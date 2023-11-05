@@ -35,7 +35,7 @@ export const useBankStore = defineStore('bankstore', {
             this.supply = res.amount;
             // calculate circulating supply, MAX-balance in multisig 
             this.blockchain.rpc.getBankBalances('dora1z47xcnkqtmu4pq9mvxgqjrrm7mev3z2c8tfwlv').then((res) => {
-            if (res.balances) {
+            if (res.balances && this.supply.amount) {
               const amt = BigInt(this.supply.amount) - BigInt(res.balances[0].amount)
               this.circulateSupply = {denom: denom, amount: amt.toString()} 
             }

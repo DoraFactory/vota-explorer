@@ -90,7 +90,7 @@ const change24 = (key: Key) => {
 const change24Text = (key?: Key) => {
     if (!key) return '';
     const v = change24(key);
-    return v && v !== 0 ? format.showChanges(v) : '';
+    return v && v !== 0 ? format.showTokenChanges(v) : '';
 };
 
 const change24Color = (key?: Key) => {
@@ -404,7 +404,7 @@ loadAvatars();
                                 {{ $t('staking.jailed') }}
                                 </div>
                                 <label
-                                    v-else-if="rank !== 'error'"
+                                    v-else
                                     for="delegate"
                                     class="btn btn-xs btn-primary rounded-sm capitalize"
                                     @click="
