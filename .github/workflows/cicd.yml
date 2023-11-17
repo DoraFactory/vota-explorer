@@ -27,7 +27,7 @@ jobs:
         CI=false $BLDCMD
     - name: Build image
       env:
-        BUILD_ARG:  ${{ github.ref_name }}
+        BUILD_ARG:  ${{ fromJson('["master", "dev"]')[contains(github.ref_name, 'dev')] }}
       run: |
         docker build --build-arg CONF_VERSION=$BUILD_ARG -t maci-explorer:local -f Dockerfile .
     - name: Configure AWS Credentials
