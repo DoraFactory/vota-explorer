@@ -11,7 +11,7 @@ const router = createRouter({
     ...setupLayouts(routes),
     {
       path: '',
-      redirect: import.meta.env.MODE == 'dev' ? '/dogetestnet':'/doravota'
+      redirect: import.meta.env.MODE == 'dev' ? '/deardoge':'/doravota'
     }
   ],
 });
