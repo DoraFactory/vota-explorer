@@ -1,24 +1,20 @@
 {
-    "chain_name": "deardoge",
-    "coingecko": "",
-    "api": [
-       "https://doge-testnet-rest.dorafactory.org"
-    ],
-    "rpc": [
-       "https://doge-testnet-rpc.dorafactory.org"
-    ],
-    "snapshot_provider": "",
-    "coin_type": "118",
-    "sdk_version": "0.47.3",
-    "addr_prefix": "dora",
-    "logo": "/logos/dora.png",
-    "assets": [
-        {
-            "base": "peaka",
-            "symbol": "DORA",
-            "exponent": "18",
-            "coingecko_id": "",
-            "logo": "/logos/dora.png"
-        }
-    ]
+  "chain_name": "deardoge",
+  "coingecko": "",
+  "api": ["https://doge-testnet-rest.dorafactory.org"],
+  "rpc": ["https://doge-testnet-rpc.dorafactory.org"],
+  "snapshot_provider": "",
+  "coin_type": "118",
+  "sdk_version": "0.47.3",
+  "addr_prefix": "deardoge",
+  "logo": "https://raw.githubusercontent.com/cosmos/chain-registry/master/doravota/images/doravota.png",
+  "assets": [
+    {
+      "base": "udear",
+      "symbol": "DEAR",
+      "exponent": "6",
+      "coingecko_id": "",
+      "logo": "https://raw.githubusercontent.com/cosmos/chain-registry/master/doravota/images/doravota.png"
+    }
+  ]
 }
