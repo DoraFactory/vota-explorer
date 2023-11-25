@@ -22,9 +22,9 @@ async function initParamsForKeplr() {
     const chainid = b.block.header.chain_id
 
     const gasPriceStep = chain.keplrPriceStep || {
-        low: 0.001,
-        average: 0.001,
-        high: 0.001,
+        low: 0.25,
+        average: 0.25,
+        high: 0.25,
     }
     const coinDecimals = chain.assets[0].denom_units.find(x => x.denom === chain.assets[0].symbol.toLowerCase())?.exponent || 6
     conf.value = JSON.stringify({
