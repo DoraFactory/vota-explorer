@@ -123,6 +123,7 @@
   },
   "gov": {
     "voting": "投票中",
+    "deposit": "存款期",
     "passed": "已通过",
     "rejected": "已否决",
     "tally": "统计",

@@ -17,10 +17,11 @@ onMounted(() => {
         }
         store.fetchProposals('3');
         store.fetchProposals('4');
+        store.fetchProposals('1');
     });
 });
 
-const changeTab = (val: '2' | '3' | '4') => {
+const changeTab = (val: '1' | '2' | '3' | '4') => {
     tab.value = val;
 };
 
@@ -33,6 +34,7 @@ function page(p: number) {
 <template>
     <div>
         <div class="tabs tabs-boxed bg-transparent mb-4 text-center">
+            <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '1' }" @click="changeTab('1')">{{ $t('gov.deposit') }}</a>
             <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '2' }" @click="changeTab('2')">{{ $t('gov.voting') }}</a>
             <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '3' }" @click="changeTab('3')">{{ $t('gov.passed') }}</a>
             <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '4' }"
