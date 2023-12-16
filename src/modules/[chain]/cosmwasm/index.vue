@@ -11,6 +11,7 @@ const props = defineProps(['chain']);
 const codes = ref({} as PaginabledCodeInfos);
 
 const pageRequest = ref(new PageRequest())
+pageRequest.value.setFlag(true)
 const wasmStore = useWasmStore();
 const dialog = useTxDialog()
 

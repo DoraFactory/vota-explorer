@@ -122,6 +122,7 @@
   },
   "gov": {
     "voting": "Voting",
+    "deposit": "Deposit",
     "passed": "Passed",
     "rejected": "Rejected",
     "tally": "Tally",

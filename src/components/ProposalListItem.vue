@@ -29,6 +29,7 @@ const statusMap: Record<string, string> = {
   PROPOSAL_STATUS_VOTING_PERIOD: 'VOTING',
   PROPOSAL_STATUS_PASSED: 'PASSED',
   PROPOSAL_STATUS_REJECTED: 'REJECTED',
+  PROPOSAL_STATUS_DEPOSIT_PERIOD: 'DEPOSIT'
 };
 const voterStatusMap: Record<string, string> = {
   VOTE_OPTION_NO_WITH_VETO: '',
