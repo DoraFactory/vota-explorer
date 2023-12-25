@@ -64,7 +64,7 @@ export const useStakingStore = defineStore('stakingStore', {
       return this.fetchValidators('BOND_STATUS_BONDED');
     },
     async fetchInacitveValdiators() {
-      return this.fetchValidators('BOND_STATUS_UNBONDING');
+      return this.fetchValidators('BOND_STATUS_UNBONDED');
     },
     async fetchValidator(validatorAddr: string) {
       return this.blockchain.rpc.getStakingValidator(validatorAddr);
