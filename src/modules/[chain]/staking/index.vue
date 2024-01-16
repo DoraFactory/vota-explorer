@@ -10,8 +10,10 @@ import {
 import { computed } from '@vue/reactivity';
 import { onMounted, ref } from 'vue';
 import { Icon } from '@iconify/vue';
-import type { Key, SlashingParam, Validator } from '@/types';
-import { formatSeconds}  from '@/libs/utils'
+import type { Key, SlashingParam, Validator,SigningInfo } from '@/types';
+import { formatSeconds}  from '@/libs/utils';
+import { consensusPubkeyToHexAddress, valconsToBase64 } from '@/libs';
+
 
 const staking = useStakingStore();
 const base = useBaseStore();
@@ -26,7 +28,9 @@ const latest = ref({} as Record<string, number>);
 const yesterday = ref({} as Record<string, number>);
 const tab = ref('active');
 const unbondList = ref([] as Validator[]);
-const slashing =ref({} as SlashingParam)
+const slashing =ref({} as SlashingParam);
+const signingInfo = ref({} as Record<string, SigningInfo>);
+
 
 onMounted(() => {
     staking.fetchInacitveValdiators().then((res) => {
@@ -35,6 +39,11 @@ onMounted(() => {
     chainStore.rpc.getSlashingParams().then(res => {
         slashing.value = res.params
     })
+    chainStore.rpc.getSlashingSigningInfos().then((x) => {
+    x.info?.forEach((i) => {
+      signingInfo.value[valconsToBase64(i.address)] = i;
+    });
+  });
 });
 
 async function fetchChange() {
@@ -85,6 +94,14 @@ const change24 = (key: Key) => {
     // // console.log( txt, n, o)
     // return n > 0 && o > 0 ? n - o : 0;
     return changes.value[txt];
+};
+
+const uptimeText = (key?: Key) => {
+    if (!key) return '';
+    if (!signingInfo.value[consensusPubkeyToHexAddress(key)]) return '';
+    const mc = signingInfo.value[consensusPubkeyToHexAddress(key)].missed_blocks_counter
+    const ut = 1-Number(mc)/Number(slashing.value.signed_blocks_window);
+    return format.percent(ut);
 };
 
 const change24Text = (key?: Key) => {
@@ -279,7 +296,13 @@ loadAvatars();
                             </th>
                             <th scope="col" class="uppercase">{{ $t('staking.validator') }}</th>
                             <th scope="col" class="text-right uppercase">{{ $t('staking.voting_power') }}</th>
-                            <th scope="col" class="text-right uppercase">{{ $t('staking.24h_changes') }}</th>
+                            <th scope="col" class="text-right cursor-pointer">
+                                <div class="tooltip tooltip-info tooltip-bottom before:max-w-[30rem] inline-flex items-center" 
+                                    :data-tip="`Uptime is calculated in a ${slashing.signed_blocks_window}-block signed window.`">
+                                    <span>UPTIME</span>
+                                    <Icon icon="material-symbols:info-outline" />
+                                </div>
+                            </th>
                             <th scope="col" class="text-right uppercase">{{ $t('staking.commission') }}</th>
                             <th scope="col" class="text-center uppercase">{{ $t('staking.actions') }}</th>
                         </tr>
@@ -380,12 +403,11 @@ loadAvatars();
                                     }}</span>
                                 </div>
                             </td>
-                            <!-- 👉 24h Changes -->
+                            <!-- 👉 get uptime -->
                             <td
-                                class="text-right text-xs"
-                                :class="change24Color(v.consensus_pubkey)"
+                                class="text-right text-xs text-error"
                             >
-                                {{ change24Text(v.consensus_pubkey) }}
+                                {{ uptimeText(v.consensus_pubkey) }}
                             </td>
                             <!-- 👉 commission -->
                             <td class="text-right text-xs">
