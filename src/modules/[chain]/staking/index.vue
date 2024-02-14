@@ -98,6 +98,7 @@ const change24 = (key: Key) => {
 
 const uptimeText = (key?: Key) => {
     if (!key) return '';
+    if (tab.value != 'active') return '--';
     if (!signingInfo.value[consensusPubkeyToHexAddress(key)]) return '';
     const mc = signingInfo.value[consensusPubkeyToHexAddress(key)].missed_blocks_counter
     const ut = 1-Number(mc)/Number(slashing.value.signed_blocks_window);
