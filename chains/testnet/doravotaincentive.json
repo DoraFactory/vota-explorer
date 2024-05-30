@@ -1,8 +1,8 @@
 {
   "chain_name": "doravotaincentive",
   "coingecko": "",
-  "api": ["https://vota-vk-rest.dorafactory.org"],
-  "rpc": ["https://vota-vk-rpc.dorafactory.org"],
+  "api": ["https://vota-sf-rest.dorafactory.org"],
+  "rpc": ["https://vota-sf-rpc.dorafactory.org"],
   "snapshot_provider": "",
   "coin_type": "118",
   "sdk_version": "0.47.3",

@@ -2,7 +2,7 @@ name: MACI explorer CICD
 
 on:
   push:
-    branches: [ master,dev,vota-vk ]
+    branches: [ master,dev,vota-sf ]
 
 jobs:
 
@@ -17,7 +17,7 @@ jobs:
     - name: Set up Node
       uses: actions/setup-node@v3
       with:
-        node-version: '16'
+        node-version: '20'
     - name: Run local build
       env:
         BLDCMD: "yarn dev-build"
@@ -50,7 +50,7 @@ jobs:
         docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
     - name: Redeploy on aws
       env:
-        SUFFIX: "-vk"
+        SUFFIX: "-sf"
       run: |
         aws eks update-kubeconfig --region  ap-southeast-1 --name ${{ secrets.EKS_CLUSTER }}
         kubectl rollout restart deploy vota-explorer$SUFFIX
