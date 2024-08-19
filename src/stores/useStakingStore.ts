@@ -64,7 +64,12 @@ export const useStakingStore = defineStore('stakingStore', {
       return this.fetchValidators('BOND_STATUS_BONDED');
     },
     async fetchInacitveValdiators() {
-      return this.fetchValidators('BOND_STATUS_UNBONDING');
+        // Call fetchValidators twice with different statuses
+        const validators1 = await this.fetchValidators('BOND_STATUS_UNBONDING');
+        const validators2 = await this.fetchValidators('BOND_STATUS_UNBONDED');
+        // Merge the results
+        const combinedValidators = [...validators1, ...validators2];
+        return combinedValidators;
     },
     async fetchValidator(validatorAddr: string) {
       return this.blockchain.rpc.getStakingValidator(validatorAddr);
