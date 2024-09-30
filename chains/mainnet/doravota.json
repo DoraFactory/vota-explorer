@@ -5,10 +5,25 @@
     {
       "provider": "dorafactory",
       "address": "https://vota-rest.dorafactory.org"
+    },
+    {
+      "provider": "dorafactory",
+      "address": "https://vota-archive-rest.dorafactory.org"
+    },
+    {
+      "provider": "itrocket",
+      "address": "https://doravota-mainnet-api.itrocket.net"
+    },
+    {
+      "provider": "polkachu",
+      "address": "https://dora-api.polkachu.com/"
     }
   ],
   "rpc": [
-    { "provider": "dorafactory", "address": "https://vota-rpc.dorafactory.org" }
+    { "provider": "dorafactory", "address": "https://vota-rpc.dorafactory.org" },
+    { "provider": "dorafactory", "address": "https://vota-archive-rpc.dorafactory.org" },
+    { "provider": "itrocket", "address": "https://doravota-mainnet-api.itrocket.net/" },
+    { "provider": "polkachu", "address": "https://dora-rpc.polkachu.com/" }
   ],
   "snapshot_provider": "",
   "coin_type": "118",
