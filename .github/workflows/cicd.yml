@@ -13,7 +13,7 @@ jobs:
       contents: read
     steps:
     - name: Git clone the repository
-      uses: actions/checkout@v1
+      uses: actions/checkout@v4
     - name: Set up Node
       uses: actions/setup-node@v3
       with:
@@ -31,7 +31,7 @@ jobs:
       run: |
         docker build --build-arg CONF_VERSION=$BUILD_ARG -t maci-explorer:local -f Dockerfile .
     - name: Configure AWS Credentials
-      uses: aws-actions/configure-aws-credentials@v2
+      uses: aws-actions/configure-aws-credentials@v4
       with:
         role-to-assume: ${{ secrets.AWS_ROLE }}
         aws-region: ap-southeast-1
