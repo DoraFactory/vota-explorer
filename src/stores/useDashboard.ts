@@ -315,7 +315,7 @@ export const useDashboard = defineStore('dashboard', {
       }
     },
     async loadingFromLocal() {
-      if(window.location.hostname.search("test") > -1 || window.location.hostname.search("vota-sf") > -1) {
+      if(window.location.hostname.search("test") > -1 || window.location.hostname.search("vota-bobtail") > -1) {
         this.networkType = NetworkType.Testnet
       }
       const source: Record<string, LocalConfig> =

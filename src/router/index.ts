@@ -11,7 +11,7 @@ const router = createRouter({
     ...setupLayouts(routes),
     {
       path: '',
-      redirect: import.meta.env.MODE == 'dev' ? '/vota-sf':'/doravota'
+      redirect: import.meta.env.MODE == 'dev' ? '/vota-bobtail':'/doravota'
     }
   ],
 });
