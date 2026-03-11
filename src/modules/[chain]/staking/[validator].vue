@@ -5,8 +5,9 @@ import {
   useMintStore,
   useStakingStore,
   useTxDialog,
+  useWalletStore,
 } from '@/stores';
-import { onMounted, computed, ref } from 'vue';
+import { onMounted, computed, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import CommissionRate from '@/components/ValidatorCommissionRate.vue';
 import {
@@ -23,6 +24,7 @@ const staking = useStakingStore();
 const blockchain = useBlockchain();
 const format = useFormatter();
 const dialog = useTxDialog();
+const walletStore = useWalletStore();
 
 const validator: string = props.validator;
 
@@ -41,6 +43,7 @@ const addresses = ref(
   }
 );
 const selfBonded = ref({} as Delegation);
+const delegatorBonded = ref({} as Delegation);
 
 addresses.value.account = operatorAddressToAccount(validator);
 // load self bond
@@ -76,6 +79,36 @@ const selfRate = computed(() => {
   }
   return '-';
 });
+
+const hasDelegatorBonded = computed(() => {
+  return Number(delegatorBonded.value.balance?.amount || 0) > 0;
+});
+
+const loadDelegatorBonded = async () => {
+  if (!validator || !walletStore.currentAddress) {
+    delegatorBonded.value = {} as Delegation;
+    return;
+  }
+
+  try {
+    const res = await staking.fetchValidatorDelegation(
+      validator,
+      walletStore.currentAddress
+    );
+    delegatorBonded.value = res?.delegation_response || ({} as Delegation);
+  } catch {
+    delegatorBonded.value = {} as Delegation;
+  }
+};
+
+watch(
+  () => walletStore.currentAddress,
+  () => {
+    loadDelegatorBonded();
+  },
+  { immediate: true }
+);
+
 const logo = (identity?: string) => {
   if (!identity) return '';
   const url = avatars.value[identity] || '';
@@ -185,16 +218,29 @@ const tipMsg = computed(() => {
               <div class="text-sm mb-4">
                 {{ v.description?.identity || '-' }}
               </div>
-              <label
-                for="delegate"
-                class="btn btn-primary btn-sm w-full"
-                @click="
-                  dialog.open('delegate', {
-                    validator_address: v.operator_address,
-                  })
-                "
-                >{{ $t('account.btn_delegate') }}</label
-              >
+              <div class="flex flex-wrap gap-2">
+                <label
+                  for="delegate"
+                  class="btn btn-primary btn-sm"
+                  @click="
+                    dialog.open('delegate', {
+                      validator_address: v.operator_address,
+                    })
+                  "
+                  >{{ $t('account.btn_delegate') }}</label
+                >
+                <label
+                  v-if="hasDelegatorBonded"
+                  for="redelegate"
+                  class="btn btn-primary btn-sm"
+                  @click="
+                    dialog.open('redelegate', {
+                      validator_address: v.operator_address,
+                    })
+                  "
+                  >{{ $t('account.btn_redelegate') }}</label
+                >
+              </div>
             </div>
           </div>
           <div class="m-4 text-sm">
