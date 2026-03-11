@@ -7,6 +7,12 @@ import { CosmosRestClient } from '@/libs/client';
 import { consensusPubkeyToHexAddress, valconsToBase64 } from '@/libs';
 import { toHex, fromBase64 } from '@cosmjs/encoding';
 
+const sortValidators = (validators: Validator[]) => {
+  return validators.sort(
+    (a, b) => Number(b.delegator_shares) - Number(a.delegator_shares)
+  );
+};
+
 export const useStakingStore = defineStore('stakingStore', {
   state: () => {
     return {
@@ -64,7 +70,21 @@ export const useStakingStore = defineStore('stakingStore', {
       return this.fetchValidators('BOND_STATUS_BONDED');
     },
     async fetchInacitveValdiators() {
-      return this.fetchValidators('BOND_STATUS_UNBONDING');
+      const results = await Promise.allSettled([
+        this.fetchValidators('BOND_STATUS_UNBONDING'),
+        this.fetchValidators('BOND_STATUS_UNBONDED'),
+      ]);
+
+      const merged = results.flatMap((result) =>
+        result.status === 'fulfilled' ? result.value : []
+      );
+      const unique = new Map<string, Validator>();
+
+      merged.forEach((validator) => {
+        unique.set(validator.operator_address, validator);
+      });
+
+      return sortValidators(Array.from(unique.values()));
     },
     async fetchValidator(validatorAddr: string) {
       return this.blockchain.rpc.getStakingValidator(validatorAddr);
@@ -79,31 +99,24 @@ export const useStakingStore = defineStore('stakingStore', {
       );
     },
     async fetchValidators(status: string) {
+      let vals: Validator[] = [];
+
       if(this.blockchain.isConsumerChain) {
         if(this.blockchain.current?.providerChain.api && this.blockchain.current.providerChain.api.length > 0) {
           const client = CosmosRestClient.newDefault(this.blockchain.current.providerChain.api[0].address)
           // const vals = await client.getBaseValidatorsetLatest(0) 
           const res = await client.getStakingValidators(status)
-          const proVals = res.validators.sort(
-            (a, b) => Number(b.delegator_shares) - Number(a.delegator_shares)
-          )
-          if (status === 'BOND_STATUS_BONDED') {
-            this.validators = proVals;
-          }
-          return proVals
+          vals = sortValidators(res.validators);
         }
+      } else {
+        const res = await this.blockchain.rpc?.getStakingValidators(status);
+        vals = sortValidators(res?.validators || []);
       }
-      return this.blockchain.rpc?.getStakingValidators(status).then((res) => {
-        const vals = res.validators.sort(
-          (a, b) => Number(b.delegator_shares) - Number(a.delegator_shares)
-        );
-        if (status === 'BOND_STATUS_BONDED') {
-          this.validators = vals;
-        }
-        return vals;
-      });
+
+      if (status === 'BOND_STATUS_BONDED') {
+        this.validators = vals;
+      }
+      return vals;
     },
   },
 });
-
-

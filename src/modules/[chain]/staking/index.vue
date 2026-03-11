@@ -6,9 +6,10 @@ import {
     useMintStore,
     useStakingStore,
     useTxDialog,
+    useWalletStore,
 } from '@/stores';
 import { computed } from '@vue/reactivity';
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import type { Key, SlashingParam, Validator,SigningInfo } from '@/types';
 import { formatSeconds}  from '@/libs/utils';
@@ -21,6 +22,7 @@ const format = useFormatter();
 const dialog = useTxDialog();
 const chainStore = useBlockchain();
 const mintStore = useMintStore()
+const walletStore = useWalletStore();
 
 const cache = JSON.parse(localStorage.getItem('avatars') || '{}');
 const avatars = ref(cache || {});
@@ -30,6 +32,11 @@ const tab = ref('active');
 const unbondList = ref([] as Validator[]);
 const slashing =ref({} as SlashingParam);
 const signingInfo = ref({} as Record<string, SigningInfo>);
+const delegatedValidators = computed(() => {
+    return new Set(
+        walletStore.delegations.map((item) => item.delegation.validator_address)
+    );
+});
 
 
 onMounted(() => {
@@ -44,7 +51,20 @@ onMounted(() => {
       signingInfo.value[valconsToBase64(i.address)] = i;
     });
   });
+    if (walletStore.currentAddress) {
+        walletStore.loadMyAsset();
+    }
 });
+
+watch(
+    () => walletStore.currentAddress,
+    (address) => {
+        if (address) {
+            walletStore.loadMyAsset();
+        }
+    },
+    { immediate: false }
+);
 
 async function fetchChange() {
     let page = 0;
@@ -116,6 +136,10 @@ const change24Color = (key?: Key) => {
     const v = change24(key);
     if (v > 0) return 'text-success';
     if (v < 0) return 'text-error';
+};
+
+const canRedelegate = (validatorAddress: string) => {
+    return tab.value === 'inactive' && delegatedValidators.value.has(validatorAddress);
 };
 
 const calculateRank = function (position: number) {
@@ -426,18 +450,34 @@ loadAvatars();
                                 >
                                 {{ $t('staking.jailed') }}
                                 </div>
-                                <label
+                                <div
                                     v-else
-                                    for="delegate"
-                                    class="btn btn-xs btn-primary rounded-sm capitalize"
-                                    @click="
-                                        dialog.open('delegate', {
-                                            validator_address:
-                                                v.operator_address,
-                                        })
-                                    "
-                                    >{{ $t('account.btn_delegate') }}</label
+                                    class="flex items-center justify-center gap-2"
                                 >
+                                    <label
+                                        v-if="canRedelegate(v.operator_address)"
+                                        for="redelegate"
+                                        class="btn btn-xs btn-primary rounded-sm capitalize"
+                                        @click="
+                                            dialog.open('redelegate', {
+                                                validator_address:
+                                                    v.operator_address,
+                                            })
+                                        "
+                                        >{{ $t('account.btn_redelegate') }}</label
+                                    >
+                                    <label
+                                        for="delegate"
+                                        class="btn btn-xs btn-primary rounded-sm capitalize"
+                                        @click="
+                                            dialog.open('delegate', {
+                                                validator_address:
+                                                    v.operator_address,
+                                            })
+                                        "
+                                        >{{ $t('account.btn_delegate') }}</label
+                                    >
+                                </div>
                             </td>
                         </tr>
                     </tbody>
