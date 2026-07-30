@@ -4,13 +4,14 @@
   "private": true,
   "target": "",
   "scripts": {
-    "dev": "vite",
-    "serve": "vite",
+    "dev": "yarn prepare-widget && vite",
+    "serve": "yarn prepare-widget && vite",
     "build": "run-p type-check build-only",
     "dev-build": "run-p type-check build-test",
     "preview": "vite preview",
-    "build-only": "vite build",
-    "build-test": "vite build --mode dev",
+    "prepare-widget": "node scripts/prepare-dora-widget.cjs",
+    "build-only": "yarn prepare-widget && vite build",
+    "build-test": "yarn prepare-widget && vite build --mode dev",
     "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
