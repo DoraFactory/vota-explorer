@@ -181,13 +181,57 @@ async function main() {
   const validationNeedle =
     'Number(I.value) > 0 || ($ = !1, w = "Amount should be great than 0"), { ok: $, error: w }';
   const validationReplacement =
-    'Number(I.value) > 0 || ($ = !1, w = "Amount should be great than 0"), BigNumber(C.value[0].value.amount.amount).lte(BigNumber(B.value.amount || "0")) || ($ = !1, w = "Amount exceeds available balance"), { ok: $, error: w }';
+    'Number(I.value) > 0 || ($ = !1, w = "Amount should be great than 0"), BigNumber(C.value[0].value.amount.amount).lte(BigNumber(B.value.amount || "0")) || ($ = !1, w = "Amount exceeds available balance"), BigNumber(B.value.amount || "0").gt(0) || ($ = !1, w = "No delegation balance available for this validator"), { ok: $, error: w }';
 
   patchedBundle = replaceExactly(
     patchedBundle,
     validationNeedle,
     validationReplacement,
     'redelegation balance validation'
+  );
+
+  const availableBalanceNeedle =
+    'const $ = new TokenUnitConverter(o.metadata), w = B.value || { amount: "0", denom: A.value };';
+  const availableBalanceReplacement =
+    'const $ = new TokenUnitConverter(o.metadata), w = B.value && B.value.denom ? B.value : { amount: "0", denom: A.value };';
+
+  patchedBundle = replaceExactly(
+    patchedBundle,
+    availableBalanceNeedle,
+    availableBalanceReplacement,
+    'missing redelegation balance display'
+  );
+
+  const delegationLoadNeedle = `      getDelegations(o.endpoint, d.value.validator_address, o.sender).then(($) => {
+        B.value = $.delegation_response.balance;
+      }).catch(($) => {
+        G.value = $;
+      }), getStakingParam(o.endpoint).then(($) => {`;
+  const delegationLoadReplacement = `      getDelegations(o.endpoint, d.value.validator_address, o.sender).then(($) => {
+        const w = $ && $.delegation_response && $.delegation_response.balance;
+        if (!w) {
+          B.value = { amount: "0", denom: "" };
+          G.value = $.message || "No delegation balance available for this validator";
+          return;
+        }
+        B.value = w, G.value = "";
+      }).catch(($) => {
+        B.value = { amount: "0", denom: "" };
+        G.value = $.message || "Unable to load delegation balance";
+      }), getStakingParam(o.endpoint).then(($) => {`;
+
+  patchedBundle = replaceExactly(
+    patchedBundle,
+    delegationLoadNeedle,
+    delegationLoadReplacement,
+    'missing redelegation response handling'
+  );
+
+  patchedBundle = replaceExactly(
+    patchedBundle,
+    'disabled: l.value',
+    'disabled: l.value || !V.value.isValid.ok',
+    'invalid transaction submit state'
   );
 
   const maxButtonNeedle = `              [vModelText, I.value]
@@ -207,6 +251,63 @@ async function main() {
     maxButtonNeedle,
     maxButtonReplacement,
     'redelegation MAX button'
+  );
+
+  const unbondValidationNeedle =
+    'return o.sender || (C = !1, O = "Sender is empty"), d.value.validator_address || (C = !1, O = "Validator is empty"), Number(l.value) > 0 || (C = !1, O = "Amount should be great than 0"), { ok: C, error: O };';
+  const unbondValidationReplacement =
+    'return o.sender || (C = !1, O = "Sender is empty"), d.value.validator_address || (C = !1, O = "Validator is empty"), Number(l.value) > 0 || (C = !1, O = "Amount should be great than 0"), BigNumber(I.value[0].value.amount.amount).lte(BigNumber(V.value.base.amount || "0")) || (C = !1, O = "Amount exceeds available balance"), BigNumber(V.value.base.amount || "0").gt(0) || (C = !1, O = "No delegation balance available for this validator"), { ok: C, error: O };';
+
+  patchedBundle = replaceExactly(
+    patchedBundle,
+    unbondValidationNeedle,
+    unbondValidationReplacement,
+    'unbond balance validation'
+  );
+
+  const unbondLoadNeedle = `      getDelegations(o.endpoint, d.value.validator_address, o.sender).then((C) => {
+        u.value = C.delegation_response;
+      }).catch((C) => {
+        A.value = C;
+      });`;
+  const unbondLoadReplacement = `      getDelegations(o.endpoint, d.value.validator_address, o.sender).then((C) => {
+        if (!C || !C.delegation_response || !C.delegation_response.balance) {
+          u.value = { balance: { amount: "0", denom: "" } };
+          A.value = C.message || "No delegation balance available for this validator";
+          return;
+        }
+        u.value = C.delegation_response, A.value = "";
+      }).catch((C) => {
+        u.value = { balance: { amount: "0", denom: "" } };
+        A.value = C.message || "Unable to load delegation balance";
+      });`;
+
+  patchedBundle = replaceExactly(
+    patchedBundle,
+    unbondLoadNeedle,
+    unbondLoadReplacement,
+    'missing unbond response handling'
+  );
+
+  const unbondMaxNeedle = `            }, null, 8, _hoisted_7$9), [
+              [vModelText, l.value]
+            ]),
+            withDirectives(createBaseVNode("select", {`;
+  const unbondMaxReplacement = `            }, null, 8, _hoisted_7$9), [
+              [vModelText, l.value]
+            ]),
+            createBaseVNode("button", {
+              type: "button",
+              class: "btn btn-outline join-item",
+              onClick: () => l.value = V.value.display.amount
+            }, "MAX"),
+            withDirectives(createBaseVNode("select", {`;
+
+  patchedBundle = replaceExactly(
+    patchedBundle,
+    unbondMaxNeedle,
+    unbondMaxReplacement,
+    'unbond MAX button'
   );
 
   fs.writeFileSync(mainPath, patchedBundle);
