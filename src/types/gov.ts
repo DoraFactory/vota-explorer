@@ -1,6 +1,7 @@
 import type { Coin, PaginatedResponse } from './common';
 
 export interface GovParams {
+  params?: Record<string, string | boolean | Coin[]>;
   voting_params: {
     voting_period: string;
     proposal_voting_periods: any[];
