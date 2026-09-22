@@ -1,0 +1,8 @@
+node_modules
+dist
+public/widget
+.git
+.vercel
+.env.local
+.env.*.local
+*.log
