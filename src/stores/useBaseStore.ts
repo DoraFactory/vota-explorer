@@ -19,7 +19,7 @@ export const useBaseStore = defineStore('baseStore', {
     },
     getters: {
         blocktime(): number {
-            if (this.earlest && this.latest) {
+            if (this.earlest?.block?.header && this.latest?.block?.header) {
                 if (
                     this.latest.block?.header?.height !==
                     this.earlest.block?.header?.height
@@ -37,7 +37,7 @@ export const useBaseStore = defineStore('baseStore', {
             return useBlockchain();
         },
         currentChainId(): string {
-            return this.latest.block?.header.chain_id || '';
+            return this.latest?.block?.header?.chain_id || '';
         },
         txsInRecents() {
             const txs = [] as {
@@ -72,7 +72,11 @@ export const useBaseStore = defineStore('baseStore', {
             this.recents = [];
         },
         async fetchLatest() {
-            this.latest = await this.blockchain.rpc?.getBaseBlockLatest();
+            const latest = await this.blockchain.rpc?.getBaseBlockLatest();
+            // Initialization can run before the endpoint is ready. Keep the
+            // previous valid block instead of replacing it with undefined.
+            if (!latest?.block?.header) return this.latest;
+            this.latest = latest;
             if (
                 !this.earlest ||
                 this.earlest?.block?.header?.chain_id !=
