@@ -1,13 +1,14 @@
 {
-  "description": "Source-built Dora widget; no CDN patching",
-  "files": {
-    "widget.umd.cjs": "a7d30a7b20e9b7cd1df5d90509b6495874a96a191d1cffd7cf72efab47a5c58c",
-    "query.rpc.Query-c523b798.js": "6f2a85ff45198bf689984a235e932f17974bc626de86ee1c14d0421e71ce1ce0",
-    "main-84953dc3.js": "7fbc65051b1ec7e10953e7671c32d2a54e789495b62ae9f25e6ea3857d0765d7",
-    "query.lcd-48629252.js": "95c485d7c2fc60838aa1e925a5b7d0585ad6315227e82a5a9d94f3b63d162b58",
-    "widget.js": "75adaa5de7b79f15da4657476bbb3791131132bae876eae4375cbb1e434441a8",
-    "tx.rpc.msg-aefa2e08.js": "90edc7550ed4ca54b1253ee710df904e6337641ccbd825978c086e4afaca1349"
-  },
+  "description": "Reproducible source build using committed npm package-lock.json; Node 22.23.2",
   "source_repository": "https://github.com/DoraFactory/ping-widget",
-  "source_commit": "bf8c89a5b91cba803ca774ac3968fa444decf2a1"
+  "source_commit": "5c0d27050474b4df5ccdceaab8287fa26fda3132",
+  "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
+  "files": {
+    "main-4fc3781c.js": "7d26b7e6fb23ff5d7750b148337311adf3a6c4126df8eb80bc6dabe674e30fd5",
+    "query.lcd-3ae66645.js": "1f61428686e9680fd59b4a8a56e3b4866625a94c26b7f4d91e3d8867a17e849e",
+    "query.rpc.Query-b79d91f8.js": "69e4c54314ba2acd7f783faca7373c1b0c17a6ae177550780c0aeefd95d07310",
+    "tx.rpc.msg-abe25c59.js": "e30cbfa0052be4faced89b11f9793becc6316f7acd2dcf26b137f3d2e435a44d",
+    "widget.js": "db10ae6315e04584b3f635c118cfb05cff7c3266d95ca703ba35e0a00c39ab33",
+    "widget.umd.cjs": "f2a181ed8651d3b33938ae9272c211f3cc6e7e63f53c9976fd387f03a7b88c88"
+  }
 }
