@@ -130,11 +130,11 @@ const sourceOptions = computed(() => {
   Object.values(conf.value).forEach((x) => {
     const [first] = x;
     if (first) {
-      const { data } = fromBech32(first.address);
+      const { data } = fromBech32(first.address, 1023);
       const hex = toHex(data);
       if (
         keys.findIndex(
-          (k) => toHex(fromBech32(k.cosmosAddress).data) === hex
+          (k) => toHex(fromBech32(k.cosmosAddress, 1023).data) === hex
         ) === -1
       ) {
         keys.push({
@@ -146,7 +146,7 @@ const sourceOptions = computed(() => {
   });
   // parse options from an given address
   if (sourceAddress.value) {
-    const { prefix, data } = fromBech32(sourceAddress.value);
+    const { prefix, data } = fromBech32(sourceAddress.value, 1023);
     const chain = Object.values(dashboard.chains).find(
       (x) => x.bech32Prefix === prefix
     );
@@ -186,7 +186,7 @@ function removeAddress(addr: string) {
 
 // add address to the local list
 async function addAddress(acc: AccountEntry) {
-  const { data } = fromBech32(acc.address);
+  const { data } = fromBech32(acc.address, 1023);
   const key = toBase64(data);
 
   if (conf.value[key]) {

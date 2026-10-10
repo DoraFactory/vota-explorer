@@ -1,0 +1,13 @@
+{
+  "description": "Source-built Dora widget; no CDN patching",
+  "files": {
+    "widget.umd.cjs": "a7d30a7b20e9b7cd1df5d90509b6495874a96a191d1cffd7cf72efab47a5c58c",
+    "query.rpc.Query-c523b798.js": "6f2a85ff45198bf689984a235e932f17974bc626de86ee1c14d0421e71ce1ce0",
+    "main-84953dc3.js": "7fbc65051b1ec7e10953e7671c32d2a54e789495b62ae9f25e6ea3857d0765d7",
+    "query.lcd-48629252.js": "95c485d7c2fc60838aa1e925a5b7d0585ad6315227e82a5a9d94f3b63d162b58",
+    "widget.js": "75adaa5de7b79f15da4657476bbb3791131132bae876eae4375cbb1e434441a8",
+    "tx.rpc.msg-aefa2e08.js": "90edc7550ed4ca54b1253ee710df904e6337641ccbd825978c086e4afaca1349"
+  },
+  "source_repository": "https://github.com/DoraFactory/ping-widget",
+  "source_commit": "bf8c89a5b91cba803ca774ac3968fa444decf2a1"
+}

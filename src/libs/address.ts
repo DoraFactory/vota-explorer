@@ -9,7 +9,7 @@ import {
 import { Ripemd160, sha256 } from '@cosmjs/crypto';
 
 export function decodeAddress(address: string) {
-  return fromBech32(address);
+  return fromBech32(address, 1023);
 }
 
 export function valoperToPrefix(valoper?: string) {
@@ -21,7 +21,7 @@ export function valoperToPrefix(valoper?: string) {
 
 export function operatorAddressToAccount(operAddress?: string) {
   if (!operAddress) return '';
-  const { prefix, data } = fromBech32(operAddress);
+  const { prefix, data } = fromBech32(operAddress, 1023);
   if (prefix === 'iva') {
     // handle special cases
     return toBech32('iaa', data);
@@ -66,12 +66,12 @@ export function pubKeyToValcons(
 }
 
 export function valconsToBase64(address: string) {
-  if (address) return toHex(fromBech32(address).data).toUpperCase();
+  if (address) return toHex(fromBech32(address, 1023).data).toUpperCase();
   return '';
 }
 
 export function toETHAddress(cosmosAddress: string) {
-  return `0x${toHex(fromBech32(cosmosAddress).data)}`;
+  return `0x${toHex(fromBech32(cosmosAddress, 1023).data)}`;
 }
 
 export function addressEnCode(prefix: string, pubkey: Uint8Array) {
