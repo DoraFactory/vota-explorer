@@ -1,29 +1,13 @@
-# Vota Explorer deployment
+# Testnet deployment
 
-Deploy this repository as two Vite projects in the Dora Factory Vercel team (`dora-factory`).
+The testnet source branch is `dev`. Deploy only to the Dora Factory Vercel project `vota-explorer-testnet`; its public alias is `maci-explorer-testnet.vercel.app`. The mainnet project is separate.
 
-| Project | Production branch | Build command | Domain |
-| --- | --- | --- | --- |
-| vota-explorer | master | yarn build | vota-explorer.dorafactory.org |
-| vota-explorer-testnet | dev | yarn dev-build | vota-testnet-explorer.dorafactory.org |
+Build the widget at the exact commit in `widget-manifest.json` using Node 22.23.2 / npm 10.9.8 and its committed npm lock. Verify the lock checksum, run `npm ci` and `npm run build`. Set `VOTA_WIDGET_DIST` to that dist directory. The explorer verifies all widget hashes before copying.
 
-Both projects use Node.js 24.x, Yarn 1.22.22, `yarn install --frozen-lockfile`, the repository root, and output directory `dist`. Configure the build command per project; do not put a shared mainnet build command in vercel.json. Both sites use Vercel Production; Vite's `--mode dev` selects the testnet behavior.
+Build the explorer with Node 24, Yarn 1.22.22, `yarn install --frozen-lockfile` and `yarn dev-build`. `--mode dev` selects `chains/testnet`; it does not select Vercel's Preview environment. The stable testnet site is the production target of the testnet-only Vercel project.
 
-`vercel.json` provides SPA history fallback. `prepare-widget` must run during builds: it downloads and patches the wallet widget. `public/widget` and `dist` are generated and excluded from source uploads.
+For the current release, builds and validation run on the remote build host. Package `dist` as Vercel Build Output API v3 static output with filesystem routing followed by `/index.html` fallback. Deploy with `vercel deploy --prebuilt --prod` against the explicitly verified testnet project. Preserve the prior deployment ID for rollback. Source-mode cloud builds require the reviewed widget build above; do not deploy without `VOTA_WIDGET_DIST` or substitute an unpinned CDN bundle.
 
-The unused unplugin-vue-components dependency was removed because its transitive @nuxt/kit 3.1.2 dependency restricts Node to versions 14-19. The current Vite configuration does not use that plugin. Install and type-check/build were verified on Node 24 without disabling engine checks.
+The GitHub workflow builds the pinned widget before type-checking and building the explorer. It does not publish AWS images or restart EKS. This release uses an explicit prebuilt Vercel deployment after the GitHub source push; Git auto-deployment is not assumed.
 
-## CI/CD and cutover
-
-GitHub Actions validates pull requests and pushes using the target branch's build command. Vercel Git Integration publishes each project's production branch. The build command itself includes type-checking. Git Integration does not implicitly wait for unrelated GitHub checks; configure deployment checks if an additional release gate is required.
-
-Configure Ignored Build Step per project to preserve master/dev-only publishing:
-
-- Mainnet: `if [ "$VERCEL_GIT_COMMIT_REF" = "master" ]; then exit 1; else exit 0; fi`
-- Testnet: `if [ "$VERCEL_GIT_COMMIT_REF" = "dev" ]; then exit 1; else exit 0; fi`
-
-Exit 0 skips the build. Exit 1 runs it. These settings also skip feature branch previews; use an explicit CLI deployment for migration validation.
-
-Before merging the workflow replacement, verify Vercel's GitHub App can access this private repository, validate both Vercel sites and deep links, and switch each domain only after preserving its original DNS record. This replacement removes AWS image publishing and EKS restarts. Keep EKS resources available until the cutover has been observed; restore the old DNS records if needed. Merge the corresponding migration changes into both master and dev without overwriting their application differences.
-
-No Vercel token is needed in GitHub when Git Integration is used. If Actions becomes the deployment owner instead, disable Git auto-deployments and use a team-scoped token with separate project IDs.
+After deployment verify the public HTML, JavaScript and widget checksums, testnet endpoints and deep links. Chain-dependent wallet/governance/IBC acceptance follows the public testnet v1.0.0 upgrade. This deployment does not submit an upgrade proposal or change chain binaries.

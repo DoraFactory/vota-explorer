@@ -17,3 +17,5 @@ yarn-error.log*
 
 # Vercel local project metadata and build output
 .vercel/
+
+.reviewed-widget/

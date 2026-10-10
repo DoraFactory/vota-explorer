@@ -1,20 +1,14 @@
-# Apply as .github/workflows/cicd.yml only after BOTH Vercel projects
-# have been verified and the corresponding production domains switched.
 name: Vota Explorer CI
-
 on:
   push:
     branches: [master, dev]
   pull_request:
     branches: [master, dev]
-
 permissions:
   contents: read
-
 concurrency:
   group: explorer-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -22,14 +16,31 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
+          node-version: '22.23.2'
+      - name: Read reviewed widget revision
+        run: node -e 'const m=require("./widget-manifest.json"); require("fs").appendFileSync(process.env.GITHUB_ENV, "WIDGET_COMMIT="+m.source_commit+"\n")'
+      - uses: actions/checkout@v4
+        with:
+          repository: DoraFactory/ping-widget
+          ref: ${{ env.WIDGET_COMMIT }}
+          path: .reviewed-widget
+      - name: Build reviewed widget
+        working-directory: .reviewed-widget
+        run: |
+          node -e 'const fs=require("fs"),c=require("crypto"),m=require("../widget-manifest.json"); if(c.createHash("sha256").update(fs.readFileSync("package-lock.json")).digest("hex")!==m.lock_sha256)process.exit(1)'
+          npm ci
+          npm run build
+      - uses: actions/setup-node@v4
+        with:
           node-version: '24'
-      - name: Install Yarn
-        run: npm install --global yarn@1.22.22
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
-      - name: Build the target network
+        run: |
+          npm install --global yarn@1.22.22
+          yarn install --frozen-lockfile
+      - name: Build target network with verified widget
         env:
           TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+          VOTA_WIDGET_DIST: ${{ github.workspace }}/.reviewed-widget/dist
         run: |
           case "$TARGET_BRANCH" in
             master) yarn build ;;
