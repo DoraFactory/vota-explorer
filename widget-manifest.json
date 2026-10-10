@@ -1,14 +1,14 @@
 {
-  "description": "Reproducible source build using committed npm package-lock.json; Node 22.23.2",
+  "description": "Source built twice with committed npm lock, Node 22.23.2 / npm 10.9.8",
   "source_repository": "https://github.com/DoraFactory/ping-widget",
-  "source_commit": "5c0d27050474b4df5ccdceaab8287fa26fda3132",
+  "source_commit": "66bca0dfdd0f92442e1b20e391e15170d1cc65cc",
   "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
   "files": {
-    "main-4fc3781c.js": "7d26b7e6fb23ff5d7750b148337311adf3a6c4126df8eb80bc6dabe674e30fd5",
-    "query.lcd-3ae66645.js": "1f61428686e9680fd59b4a8a56e3b4866625a94c26b7f4d91e3d8867a17e849e",
-    "query.rpc.Query-b79d91f8.js": "69e4c54314ba2acd7f783faca7373c1b0c17a6ae177550780c0aeefd95d07310",
-    "tx.rpc.msg-abe25c59.js": "e30cbfa0052be4faced89b11f9793becc6316f7acd2dcf26b137f3d2e435a44d",
-    "widget.js": "db10ae6315e04584b3f635c118cfb05cff7c3266d95ca703ba35e0a00c39ab33",
-    "widget.umd.cjs": "f2a181ed8651d3b33938ae9272c211f3cc6e7e63f53c9976fd387f03a7b88c88"
+    "main-abd4794b.js": "bcecec4b0d11820145e3947fa58f073b80c5632cd7d3f5b1e2f25c7f348ee3a2",
+    "query.lcd-474c1ffa.js": "1feff3e51c0b5062dd5084863865047b02b710a4a76e286c00a2177bfbd926e2",
+    "query.rpc.Query-b28bb149.js": "5c98a93c0a0254aec74eed54af1b304292897ca70ea8809e76a2b2cfa51ad50a",
+    "tx.rpc.msg-bff30362.js": "257c814ee16b32c8435353d89472dedc8551372422184116dccbad5543ce69a3",
+    "widget.js": "02622515f386994036de52e4673a158defbcb479e5f2460d3593b7224288e4ad",
+    "widget.umd.cjs": "747b3c9025402941b7e3ccb5ec3d33c5262148e8481b3008586e43948b7e5504"
   }
 }
