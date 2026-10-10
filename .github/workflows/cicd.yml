@@ -28,8 +28,12 @@ jobs:
         working-directory: .reviewed-widget
         run: |
           node -e 'const fs=require("fs"),c=require("crypto"),m=require("../widget-manifest.json"); if(c.createHash("sha256").update(fs.readFileSync("package-lock.json")).digest("hex")!==m.lock_sha256)process.exit(1)'
-          npm ci
-          npm run build
+          # The polyfill embeds __dirname in the bundle. Match the reviewed
+          # container image and /work path, as well as the committed npm lock.
+          docker run --rm --cpus 4 --memory 6g \
+            -v "$PWD:/work" -w /work \
+            node@sha256:7725a5c2c83eed1d36258c66efae14b1ceccd021db9ed1d9559d3335ed3d68ed \
+            sh -c 'npm ci && npm run build'
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

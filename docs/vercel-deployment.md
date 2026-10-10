@@ -2,7 +2,7 @@
 
 The testnet source branch is `dev`. Deploy only to the Dora Factory Vercel project `vota-explorer-testnet`; its public alias is `maci-explorer-testnet.vercel.app`. The mainnet project is separate.
 
-Build the widget at the exact commit in `widget-manifest.json` using Node 22.23.2 / npm 10.9.8 and its committed npm lock. Verify the lock checksum, run `npm ci` and `npm run build`. Set `VOTA_WIDGET_DIST` to that dist directory. The explorer verifies all widget hashes before copying.
+Build the widget at the exact commit in `widget-manifest.json` using Node 22.23.2 / npm 10.9.8 and its committed npm lock. Use container `node@sha256:7725a5c2c83eed1d36258c66efae14b1ceccd021db9ed1d9559d3335ed3d68ed`, mount the source at `/work` and set that as the working directory. A dependency polyfill embeds its absolute path in the bundle, so matching the build path is required for byte-identical output. Verify the lock checksum, run `npm ci` and `npm run build`. Set `VOTA_WIDGET_DIST` to that dist directory. The explorer verifies all widget hashes before copying.
 
 Build the explorer with Node 24, Yarn 1.22.22, `yarn install --frozen-lockfile` and `yarn dev-build`. The existing runtime selects `chains/testnet` when the hostname contains `test`; both network JSON configurations remain bundled. Keep the testnet alias and verify the selected chain in the deployed page. Vite `--mode dev` does not select Vercel's Preview environment. The stable testnet site is the production target of the testnet-only Vercel project.
 
