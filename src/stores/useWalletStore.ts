@@ -72,7 +72,7 @@ export const useWalletStore = defineStore('walletStore', {
     },
     currentAddress() {
       if (!this.connectedWallet?.cosmosAddress) return '';
-      const { prefix, data } = fromBech32(this.connectedWallet.cosmosAddress);
+      const { prefix, data } = fromBech32(this.connectedWallet.cosmosAddress, 1023);
       const chainStore = useBlockchain();
       return toBech32(chainStore.current?.bech32Prefix || prefix, data);
     },

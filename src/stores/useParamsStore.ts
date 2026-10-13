@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { useBlockchain } from './useBlockchain';
-import { percent, formatNumber, formatTokenAmount } from '@/libs/utils';
+import { percent, formatNumber, formatTokenAmount, formatSeconds } from '@/libs/utils';
 export interface stakingItem {
   unbonding_time: string;
   max_validators: number;
@@ -180,6 +180,32 @@ export const useParamStore = defineStore('paramstore', {
         this.getGovParamsDeposit(),
         this.getGovParamsTally(),
       ]).then((resArr) => {
+        if (this.blockchain.chainName === 'doravotatestnet' && resArr[0]?.params) {
+          this.gov.items = Object.entries(resArr[0].params).map(([key, value]) => {
+            let displayValue: string;
+            if (Array.isArray(value)) {
+              displayValue = value.map((coin) => {
+                if (coin.denom !== 'peaka') return `${coin.amount} ${coin.denom}`;
+                const digits = coin.amount.padStart(19, '0');
+                const whole = digits.slice(0, -18).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                const fraction = digits.slice(-18).replace(/0+$/, '');
+                return `${whole}${fraction ? `.${fraction}` : ''} DORA`;
+              }).join(', ') || '-';
+            } else if (typeof value === 'boolean') {
+              displayValue = value ? 'Yes' : 'No';
+            } else if (key === 'proposal_cancel_dest') {
+              displayValue = value || 'No';
+            } else if (/ratio|threshold|quorum/.test(key)) {
+              displayValue = `${Number((Number(value) * 100).toFixed(8))}%`;
+            } else if (/^\d+s$/.test(value)) {
+              displayValue = formatSeconds(value);
+            } else {
+              displayValue = value;
+            }
+            return { subtitle: key, value, displayValue };
+          });
+          return;
+        }
         const govParams = {
           ...resArr[0]?.voting_params,
           ...resArr[1]?.deposit_params,

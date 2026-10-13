@@ -154,10 +154,10 @@ const processList = computed(() => {
 });
 
 function showValidatorName(voter: string) {
-  const { data } = fromBech32(voter);
+  const { data } = fromBech32(voter, 1023);
   const hex = toHex(data);
   const v = stakingStore.validators.find(
-    (x) => toHex(fromBech32(x.operator_address).data) === hex
+    (x) => toHex(fromBech32(x.operator_address, 1023).data) === hex
   );
   return v ? v.description.moniker : voter;
 }

@@ -34,7 +34,7 @@ export function scanCompatibleAccounts(keys: LocalKey[]) {
   const available = [] as AccountEntry[]
   keys.forEach(wallet => {
     Object.values(dashboard.chains).forEach(chain => {
-      const { data } = fromBech32(wallet.cosmosAddress)
+      const { data } = fromBech32(wallet.cosmosAddress, 1023)
       available.push({
         chainName: chain.chainName,
         logo: chain.logo,

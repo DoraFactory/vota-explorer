@@ -1,0 +1,4 @@
+<html><body><script type="module">
+import { CosmosRestClient } from '/src/libs/client.ts';
+window.testSearch = async (address) => CosmosRestClient.newDefault('http://127.0.0.1:1317').getTxsBySender(address);
+</script></body></html>
