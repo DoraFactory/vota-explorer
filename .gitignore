@@ -19,3 +19,5 @@ yarn-error.log*
 .vercel/
 
 .reviewed-widget/
+
+src/pqc/generated/

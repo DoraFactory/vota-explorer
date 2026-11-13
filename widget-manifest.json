@@ -1,14 +1,19 @@
 {
-  "description": "Source built twice with committed npm lock, Node 22.23.2 / npm 10.9.8",
+  "description": "Reviewed local testnet integration snapshot before multi-account UX; not a production release.",
   "source_repository": "https://github.com/DoraFactory/ping-widget",
-  "source_commit": "66bca0dfdd0f92442e1b20e391e15170d1cc65cc",
+  "source_commit": "2a30b325853186d722d8316344f5a4bbd36a19eb",
   "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
   "files": {
-    "main-abd4794b.js": "bcecec4b0d11820145e3947fa58f073b80c5632cd7d3f5b1e2f25c7f348ee3a2",
-    "query.lcd-474c1ffa.js": "1feff3e51c0b5062dd5084863865047b02b710a4a76e286c00a2177bfbd926e2",
-    "query.rpc.Query-b28bb149.js": "5c98a93c0a0254aec74eed54af1b304292897ca70ea8809e76a2b2cfa51ad50a",
-    "tx.rpc.msg-bff30362.js": "257c814ee16b32c8435353d89472dedc8551372422184116dccbad5543ce69a3",
-    "widget.js": "02622515f386994036de52e4673a158defbcb479e5f2460d3593b7224288e4ad",
-    "widget.umd.cjs": "747b3c9025402941b7e3ccb5ec3d33c5262148e8481b3008586e43948b7e5504"
+    "main-c62371fc.js": "3946d20228b674081081fb911eaa7a50dc39237c9ee6e5a87833ad690beaf926",
+    "query.lcd-e4a2e140.js": "ee77f4156ec91d4452e1fa5bb33342327cc19f773ff61a32d96b3141986902ea",
+    "query.rpc.Query-713cfbb1.js": "f1b1c15b373c288e754c90a19a6b05ba044b4ff0b20552fbeacacbbd0ad272da",
+    "tx.rpc.msg-41aec836.js": "5dff50f3e461cd739591448b5feb0b765f64befc574143e9f917d54f57a4796a",
+    "widget.js": "f4e913241d63d59a53e94cdd99f0c01b188d6f54aca1e936e30c027fc8119cf2",
+    "widget.umd.cjs": "b4dd23b8afaadd09f269c4e72ec2cfdc1e8872778b6ecb9ffce990029ea68811"
+  },
+  "build_environment": {
+    "node": "24.14.0",
+    "directory": "/Users/bun/DoraFactory/ping-widget-sdk055",
+    "note": "Current polyfill embeds the build directory. Other paths can change artifact hashes; review and regenerate hashes for a different build environment."
   }
 }

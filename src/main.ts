@@ -7,6 +7,7 @@ import { createPinia } from 'pinia';
 import LazyLoad from 'lazy-load-vue3';
 
 import router from './router';
+import { installPqc } from './pqc';
 import { useBaseStore } from './stores/useBaseStore';
 
 // Create vue app
@@ -17,6 +18,7 @@ app.use(createPinia());
 app.use(router);
 app.use(LazyLoad, { component: true });
 // Mount vue app
+installPqc();
 app.mount('#app');
 
 // fetch latest block every 6s

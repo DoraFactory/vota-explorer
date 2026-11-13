@@ -1,0 +1,9 @@
+{
+  "description": "Reviewed local testnet integration snapshot before multi-account UX; not a production release.",
+  "source_repository": "https://github.com/DoraFactory/pqcauth-client",
+  "files": {
+    "explorer.js": "fa989cef376886fc7f2e1d09a8511f8422eb6e2ef3041ed380420c72d9abbba3",
+    "explorer.d.ts": "1f78d9dfbb3f47b5af9c64dd3e3e41da3a8751abfc4cb02d09358ddaae126daf"
+  },
+  "source_commit": "67fe5a65c7b1340c8e185cbfad5b180560f79531"
+}
