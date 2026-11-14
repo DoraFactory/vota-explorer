@@ -1,19 +1,19 @@
 {
-  "description": "Reviewed local testnet integration snapshot before multi-account UX; not a production release.",
+  "description": "Pinned development review snapshot: signer onboarding and transaction audit fixes; not a production release.",
   "source_repository": "https://github.com/DoraFactory/ping-widget",
-  "source_commit": "2a30b325853186d722d8316344f5a4bbd36a19eb",
   "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
   "files": {
-    "main-c62371fc.js": "3946d20228b674081081fb911eaa7a50dc39237c9ee6e5a87833ad690beaf926",
-    "query.lcd-e4a2e140.js": "ee77f4156ec91d4452e1fa5bb33342327cc19f773ff61a32d96b3141986902ea",
-    "query.rpc.Query-713cfbb1.js": "f1b1c15b373c288e754c90a19a6b05ba044b4ff0b20552fbeacacbbd0ad272da",
-    "tx.rpc.msg-41aec836.js": "5dff50f3e461cd739591448b5feb0b765f64befc574143e9f917d54f57a4796a",
-    "widget.js": "f4e913241d63d59a53e94cdd99f0c01b188d6f54aca1e936e30c027fc8119cf2",
-    "widget.umd.cjs": "b4dd23b8afaadd09f269c4e72ec2cfdc1e8872778b6ecb9ffce990029ea68811"
+    "main-d1da388e.js": "c10e4b8684146a2d46aefb0a59a2b2362937a674498a3b02ffe92e6bca52bee4",
+    "query.lcd-a19df089.js": "7e6f012d18edf413260af5e3b9b7ff509254bc2e5b5d87283e7c95c2d72dda37",
+    "query.rpc.Query-96c50c62.js": "59ec9c8bbcbb0b2f18622f0182392a20163c1dcb3451ead42476df95d808e86e",
+    "tx.rpc.msg-70e23703.js": "0012133f66ea0d1cd3407186f0d56f5cba5cfb0de892d1015f38a25b5d9feb5c",
+    "widget.js": "17d76b93dc9efbe70a99fd6a199dd9bce7e2165b0fe0a133b3af0b5f1bf0ec6c",
+    "widget.umd.cjs": "048c5e00070e3f03367adb413fb3a88480b08c3076602f632ee742f3da5a6197"
   },
   "build_environment": {
     "node": "24.14.0",
     "directory": "/Users/bun/DoraFactory/ping-widget-sdk055",
     "note": "Current polyfill embeds the build directory. Other paths can change artifact hashes; review and regenerate hashes for a different build environment."
-  }
+  },
+  "source_commit": "f4be6457b8e58d4a29cd272c30e2739d0e90471b"
 }

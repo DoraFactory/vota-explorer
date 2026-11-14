@@ -41,3 +41,14 @@ test('old signer guidance is localized inside the widget error surface',async()=
   await assert.rejects(f.host.execute({transaction:{chainId:'vota-testnet'},onProgress:s=>updates.push(s)},()=>{}),/重新加载 Dora PQC Signer/);
   assert.equal(f.api.pqc.visible,false);assert.equal(f.api.pqc.busy,false);
 });
+test('Explorer forwards the dialog cancellation and local-hash callbacks to the coordinator',async()=>{
+  const f=fixture();let checked=0,hash;
+  const assertActive=()=>{checked++;};const onBroadcast=value=>{hash=value;};
+  const client=await f.api.getPqc();
+  client.execute=async context=>{
+    assert.equal(context.assertActive,assertActive);assert.equal(context.onBroadcast,onBroadcast);
+    context.assertActive();context.onBroadcast('A'.repeat(64));return {tx_response:{txhash:hash,code:0}};
+  };
+  await f.host.execute({transaction:{chainId:'vota-testnet'},assertActive,onBroadcast,onProgress(){}},()=>assert.fail('fallback'));
+  assert.equal(checked,1);assert.equal(hash,'A'.repeat(64));assert.equal(f.api.pqc.visible,false);
+});
