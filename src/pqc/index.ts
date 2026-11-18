@@ -51,6 +51,8 @@ export function installPqc() {
   window.addEventListener('keplr_keystorechange', () => { pqc.revision++; });
   // Installed before mounting any transaction button. It also covers token conversion.
   (window as any).doraPqcTransactions = {
+    language: () => /^(cn|zh)/i.test(String(i18n.global.locale.value)) ? 'zh' : 'en',
+    async feeMode(owner: string) { return (await getPqc()).feeMode(owner); },
     async execute(context: any, classic: any) {
       if (context.transaction.chainId !== 'vota-testnet') return classic();
       if (pqc.busy) throw Error('Another operation is in progress');
@@ -60,6 +62,7 @@ export function installPqc() {
       catch (e: any) {
         const zh = ['cn','zh','zh-CN'].includes(String(i18n.global.locale.value));
         if (e.code === 'SIGNER_UPDATE_REQUIRED' && zh) e.message = '当前运行的 PQC 插件尚不支持这类交易。请在 Chrome 扩展程序中重新加载 Dora PQC Signer，再刷新此页面。尚未签名或发送交易。';
+        if (zh && e.message === 'Protection is active. Reopen the form to review the signer fee.') e.message = '账户已启用 PQC 保护。请重新打开交易表单，在签名器中核对手续费。';
         pqc.error = e.message || String(e); setStep('error'); throw e;
       }
       finally { if (widgetProgress) pqc.visible = false; widgetProgress = undefined; pqc.busy = false; }

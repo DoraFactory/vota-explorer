@@ -20,7 +20,7 @@ async function refresh() {
   snapshot.value = null; error.value = ''; pending.value = null;
   if (!owner || !supported.value) return;
   loading.value = true;
-  try { const client = await getPqc(); const state = await client.refresh(owner); if (v !== version) return; snapshot.value = state; pending.value = client.pending(owner); }
+  try { const client = await getPqc(); if (v !== version) return; pending.value = client.pending(owner); const state = await client.refresh(owner); if (v !== version) return; snapshot.value = state; pending.value = client.pending(owner); }
   catch (e: any) { if (v === version) error.value = e.message; }
   finally { if (v === version) loading.value = false; }
 }
@@ -40,7 +40,10 @@ async function openTransfer() {
 }
 const pluginReady = ref(false);
 async function checkPlugin() { pluginReady.value = false; const ok = await runPqc(async client => { await client.signer.request('ping'); return true; }); pluginReady.value = !!ok; }
-const explorerTx = computed(() => pqc.receipt?.txhash ? '/doravotatestnet/tx/' + pqc.receipt.txhash : '');
+const explorerTx = computed(() => {
+  const hash = pending.value?.txhash || pqc.receipt?.txhash;
+  return hash ? '/doravotatestnet/tx/' + hash : '';
+});
 </script>
 <template>
   <div class="max-w-5xl mx-auto space-y-6">
@@ -67,6 +70,9 @@ const explorerTx = computed(() => pqc.receipt?.txhash ? '/doravotatestnet/tx/' +
         <p class="font-mono text-sm break-all my-4">{{ pending?.txhash || pqc.receipt?.txhash }}</p>
         <p v-if="pending" class="mb-4">{{ t('请先查询这笔交易的结果，不要重复提交。','Check this transaction before submitting another one.') }}</p>
         <button class="btn btn-sm mr-4" :disabled="loading || pqc.busy" @click="refresh">{{ t('查询结果','Check result') }}</button>
+        <p v-if="pending && (!pending.timeoutHeight || !pending.sequence || !pending.accountNumber || (snapshot && BigInt(snapshot.height) > BigInt(pending.timeoutHeight)))" class="mb-4">
+          {{ t('请用上方哈希在区块浏览器核对交易回执。结果不明确时保留此记录，避免重复发送。', 'Use the hash above to check the receipt in a block explorer. While the result is uncertain this record prevents duplicate submission.') }}
+        </p>
         <RouterLink v-if="explorerTx" :to="explorerTx" class="link">{{ t('查看交易','View transaction') }}</RouterLink>
       </section>
       <section class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">

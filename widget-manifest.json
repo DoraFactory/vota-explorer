@@ -3,17 +3,17 @@
   "source_repository": "https://github.com/DoraFactory/ping-widget",
   "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
   "files": {
-    "main-d1da388e.js": "c10e4b8684146a2d46aefb0a59a2b2362937a674498a3b02ffe92e6bca52bee4",
-    "query.lcd-a19df089.js": "7e6f012d18edf413260af5e3b9b7ff509254bc2e5b5d87283e7c95c2d72dda37",
-    "query.rpc.Query-96c50c62.js": "59ec9c8bbcbb0b2f18622f0182392a20163c1dcb3451ead42476df95d808e86e",
-    "tx.rpc.msg-70e23703.js": "0012133f66ea0d1cd3407186f0d56f5cba5cfb0de892d1015f38a25b5d9feb5c",
-    "widget.js": "17d76b93dc9efbe70a99fd6a199dd9bce7e2165b0fe0a133b3af0b5f1bf0ec6c",
-    "widget.umd.cjs": "048c5e00070e3f03367adb413fb3a88480b08c3076602f632ee742f3da5a6197"
+    "main-d743feca.js": "4469fb44b119a8357159d3bc432b66edc331bcdd1b082254ae5517d1df3b64fe",
+    "query.lcd-2f415c4e.js": "2e12a36bedb9fe38ba97b09c090a1a8351e7c4e3531bb6a473d59b573b81b723",
+    "query.rpc.Query-3636422b.js": "eaed9ef9ba7ba18fbad32e3b9db3f0bd13aa07cb23781845cfb1c8bd121c7df7",
+    "tx.rpc.msg-c13ca130.js": "378e8cd35c114f4b1bf244cb61a2189096b52770a943882a08900c101984f16e",
+    "widget.js": "a3548687abc0593c3311963e653c43acf16db908cb8f81d8c13765a38ac4eec5",
+    "widget.umd.cjs": "7e422dfa1f517f81d78907a24921137fe08ae973dc8e53b272720f66d7249703"
   },
   "build_environment": {
     "node": "24.14.0",
     "directory": "/Users/bun/DoraFactory/ping-widget-sdk055",
     "note": "Current polyfill embeds the build directory. Other paths can change artifact hashes; review and regenerate hashes for a different build environment."
   },
-  "source_commit": "f4be6457b8e58d4a29cd272c30e2739d0e90471b"
+  "source_commit": "1058340c303f7579b06ab628f702da1b789266c3"
 }
