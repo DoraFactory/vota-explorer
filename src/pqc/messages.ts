@@ -1,7 +1,8 @@
 export const steps: Record<string, [string, string, string, string]> = {
   checking: ['Checking account protection', 'Reading the current testnet policy before choosing the signing method.', '正在检查账户保护状态', '正在读取测试网状态，确定这笔交易需要哪种签名。'],
+  checkingSigner: ['Checking PQC Signer', 'Checking the extension and this account’s connection before requesting approval.', '正在检查 PQC 签名器', '正在检查插件和账户连接，完成后会请求确认。'],
   connect: ['Connect PQC Signer', 'Follow the instructions in the PQC Signer window to connect your account.', '连接 PQC 签名器', '请在 PQC 签名器窗口中按提示完成账户连接。'],
-  pqc: ['Confirm in PQC Signer', 'Unlock the key in the extension. Check the operation, recipient or validator, amount and estimated fee before approving.', '请在 PQC 插件中确认', '在插件中输入密码解锁，核对操作类型、收款人或验证人地址、金额和预估费用后确认。'],
+  pqc: ['Confirm in PQC Signer', 'Review the operation, recipient or validator, amount and fee. If the window is hidden, open PQC Signer from the Chrome toolbar and select “Return to open request”.', '请在 PQC 插件中确认', '请核对操作、收款人或验证人、金额和手续费。如果看不到确认窗口，请从 Chrome 工具栏打开 PQC Signer，点击「返回未完成的请求」。'],
   verifying: ['Checking the approved transaction', 'Verifying signatures and checking that the account state has not changed.', '正在核对已确认的交易', '正在验证签名，并检查账户状态是否发生变化。'],
   keplr: ['Confirm in Keplr', 'Approve the same transaction in Keplr. Keep the fee and memo unchanged.', '请在 Keplr 中确认', '请在 Keplr 弹窗中确认同一笔交易，保持费用和备注不变。'],
   classic: ['Confirm in your wallet', 'This account does not require PQC. Continue with your connected wallet.', '请在钱包中确认', '此账户当前无需 PQC 签名，请在已连接的钱包中确认。'],

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useWalletStore, useBlockchain, useTxDialog } from '@/stores';
-import { getPqc, pqc, runPqc } from '@/pqc';
+import { getPqc, pqc, runPqc, checkPqcSigner, connectPqc } from '@/pqc';
 const { locale } = useI18n();
 const zh = computed(() => ['cn','zh','zh-CN'].includes(locale.value));
 const t = (cn: string, en: string) => zh.value ? cn : en;
@@ -18,14 +18,35 @@ let version = 0;
 async function refresh() {
   const v = ++version, owner = wallet.currentAddress;
   snapshot.value = null; error.value = ''; pending.value = null;
-  if (!owner || !supported.value) return;
+  if (!owner || !supported.value) { loading.value = false; return; }
   loading.value = true;
   try { const client = await getPqc(); if (v !== version) return; pending.value = client.pending(owner); const state = await client.refresh(owner); if (v !== version) return; snapshot.value = state; pending.value = client.pending(owner); }
   catch (e: any) { if (v === version) error.value = e.message; }
   finally { if (v === version) loading.value = false; }
 }
 watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], refresh, { immediate: true });
-async function connect() { if(wallet.connectedWallet?.wallet !== 'Keplr') { error.value=t('请先连接 Keplr 钱包。','Connect Keplr before using the PQC signer.'); return; } await runPqc(client => client.connect(wallet.currentAddress)); await refresh(); }
+const connectionState = ref<'idle'|'connecting'|'connected'|'error'>('idle'), connectionError = ref('');
+let connectionVersion = 0, mounted = true;
+watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { connectionVersion++; connectionState.value = 'idle'; connectionError.value = ''; }, { flush: 'sync' });
+const connectionMessage = computed(() => {
+  if (connectionState.value === 'connecting') return t('正在读取 Keplr 当前账户，请按钱包提示授权，然后在 PQC 插件中确认连接。此步骤不签署交易。', 'Reading the current Keplr account. Follow the wallet prompts, then approve the connection in PQC Signer. No transaction is signed.');
+  if (connectionState.value === 'connected') return t('账户已连接到 PQC 签名器。', 'Account connected to PQC Signer.');
+  const message = connectionError.value;
+  if (/Select the connected software Keplr account/.test(message)) return t('Keplr 当前账户与页面账户不匹配，或当前使用了不支持的硬件账户。请在右上角重新连接对应的 Keplr 软件账户。', 'The Keplr account does not match this page, or it is an unsupported hardware account. Reconnect the matching Keplr software account in the upper-right corner.');
+  if (/Connect Keplr/.test(message)) return t('请先在右上角连接 Keplr 钱包。', 'Connect Keplr in the upper-right corner first.');
+  if (/rejected|closed|expired/i.test(message)) return t('连接已取消或已过期，可重新连接。', 'The connection was cancelled or expired. You can connect again.');
+  if (/PQC Signer is unavailable|Install PQC Signer/.test(message)) return t('未检测到 PQC 插件，请安装或启用后刷新页面。', 'PQC Signer is unavailable. Install or enable it, then reload this page.');
+  if (/Account or network changed/.test(message)) return t('账户或网络已切换，请重新连接。', 'The account or network changed. Connect again.');
+  return message;
+});
+async function connect() {
+  if (pqc.busy || connectionState.value === 'connecting') return;
+  const owner = wallet.currentAddress, v = ++connectionVersion;
+  connectionState.value = 'connecting'; connectionError.value = '';
+  const guard = () => { if (!mounted || v !== connectionVersion) throw Error('Account or network changed. Start again.'); };
+  try { await connectPqc(owner, guard); guard(); connectionState.value = 'connected'; }
+  catch (e: any) { if (mounted && v === connectionVersion) { connectionError.value = e.message || String(e); connectionState.value = 'error'; } }
+}
 async function manage(kind: string) { if(wallet.connectedWallet?.wallet !== 'Keplr') { error.value=t('请先连接 Keplr 钱包。','Connect Keplr before using the PQC signer.'); return; } await runPqc(client => client.manage(kind, wallet.currentAddress)); await refresh(); }
 async function openTransfer() {
   if (pqc.busy) return;
@@ -38,8 +59,15 @@ async function openTransfer() {
   }
   if (!toggle.checked) toggle.click();
 }
-const pluginReady = ref(false);
-async function checkPlugin() { pluginReady.value = false; const ok = await runPqc(async client => { await client.signer.request('ping'); return true; }); pluginReady.value = !!ok; }
+const pluginState = ref<'idle'|'checking'|'ready'|'error'>('idle');
+let pluginVersion = 0;
+async function checkPlugin() {
+  if (pluginState.value === 'checking') return;
+  const v = ++pluginVersion; pluginState.value = 'checking';
+  try { await checkPqcSigner(); if (mounted && v === pluginVersion) pluginState.value = 'ready'; }
+  catch { if (mounted && v === pluginVersion) pluginState.value = 'error'; }
+}
+onUnmounted(() => { mounted = false; version++; connectionVersion++; pluginVersion++; });
 const explorerTx = computed(() => {
   const hash = pending.value?.txhash || pqc.receipt?.txhash;
   return hash ? '/doravotatestnet/tx/' + hash : '';
@@ -58,12 +86,14 @@ const explorerTx = computed(() => {
         <p v-if="snapshot" class="mt-3 text-sm opacity-60">vota-testnet · {{ t('区块','Block') }} {{ snapshot.height }}</p>
         <p v-if="pendingChange" class="mt-5">{{ t('链上变更尚未生效，请稍后刷新。','The chain change is not active yet. Refresh shortly.') }}</p>
         <div v-if="wallet.currentAddress && snapshot && !pendingChange && !pending" class="mt-6 flex flex-wrap gap-3">
-          <button class="btn btn-outline" :disabled="pqc.busy" @click="connect">{{ t('连接 PQC 签名器','Connect PQC Signer') }}</button>
+          <button class="btn btn-outline" :disabled="pqc.busy" @click="connect">{{ connectionState === 'connecting' ? t('正在连接…','Connecting…') : t('连接 PQC 签名器','Connect PQC Signer') }}</button>
           <button v-if="!policy" class="btn btn-primary" :disabled="pqc.busy" @click="manage('register')">{{ t('开启 PQC 保护','Enable PQC protection') }}</button>
           <button v-else-if="!policy.self_enforced" class="btn btn-primary" :disabled="pqc.busy" @click="manage('enable')">{{ t('重新开启保护','Re-enable protection') }}</button>
           <button v-if="policy && required" class="btn btn-primary" :disabled="pqc.busy" @click="openTransfer">{{ t('转账','Send DORA') }}</button>
           <button v-if="policy?.self_enforced && snapshot.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_OPTIONAL'" class="btn btn-ghost" :disabled="pqc.busy" @click="manage('disable')">{{ t('关闭保护','Turn off protection') }}</button>
         </div>
+        <p v-if="wallet.currentAddress && snapshot && !pendingChange && !pending" class="mt-3 text-sm opacity-70">{{ t('连接时会读取 Keplr 当前账户的地址和公钥，用于匹配 PQC 密钥；不会签署或发送交易。', 'Connecting reads your current Keplr address and public key to match the PQC key. It does not sign or send a transaction.') }}</p>
+        <p v-if="connectionState !== 'idle'" role="status" aria-live="polite" class="mt-3 text-sm" :class="connectionState === 'error' ? 'text-error' : connectionState === 'connected' ? 'text-success' : ''">{{ connectionMessage }}</p>
       </section>
       <section v-if="pending || pqc.receipt" class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">
         <h2 class="text-xl font-semibold">{{ pending ? t('等待交易结果','Transaction pending') : t('最近的交易','Latest transaction') }}</h2>
@@ -76,7 +106,10 @@ const explorerTx = computed(() => {
         <RouterLink v-if="explorerTx" :to="explorerTx" class="link">{{ t('查看交易','View transaction') }}</RouterLink>
       </section>
       <section class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">
-        <div class="flex flex-wrap gap-4 items-center mb-6"><button class="btn btn-outline btn-sm" :disabled="pqc.busy" @click="checkPlugin">{{ t('检查签名器连接','Check signer connection') }}</button><span v-if="pluginReady" class="text-success">{{ t('已检测到 Dora PQC Signer','Dora PQC Signer detected') }}</span></div>
+        <div class="flex flex-wrap gap-4 items-center mb-6">
+          <button class="btn btn-outline btn-sm" :disabled="pluginState === 'checking'" @click="checkPlugin">{{ pluginState === 'checking' ? t('正在检测…','Checking…') : t('检测 PQC 插件','Check PQC extension') }}</button>
+          <span role="status" aria-live="polite" class="text-sm" :class="pluginState === 'ready' ? 'text-success' : pluginState === 'error' ? 'text-error' : ''">{{ pluginState === 'ready' ? t('已检测到 Dora PQC Signer','Dora PQC Signer detected') : pluginState === 'checking' ? t('正在检测插件，无需连接钱包。','Checking the extension. No wallet connection needed.') : pluginState === 'error' ? t('插件未响应，请确认已安装或启用，刷新页面后重试。','The extension did not respond. Check that it is installed and enabled, then reload and retry.') : t('仅检测插件是否可用，不会唤起 Keplr。','Checks extension availability only. Does not open Keplr.') }}</span>
+        </div>
         <h2 class="text-xl font-semibold">{{ t('如何使用','How it works') }}</h2>
         <ol class="list-decimal ml-5 mt-5 space-y-4 opacity-80"><li>{{ t('连接 Keplr。普通账户可以继续正常转账，不需要安装 PQC 插件。','Connect Keplr. Ordinary accounts can continue transferring without the PQC extension.') }}</li><li>{{ t('要开启保护，请连接 Dora PQC Signer，在插件中创建或导入密钥、保存并核对备份。','To enable protection, connect Dora PQC Signer. Create or import keys and check backups inside the extension.') }}</li><li>{{ t('注册时先在插件核对，再到 Keplr 确认。保护生效后，转账和质押会自动唤起两次确认。','Review registration in the signer, then confirm in Keplr. Once active, transfers and delegation automatically request both approvals.') }}</li></ol>
         <p class="mt-5 opacity-70">{{ t('本次联调支持转账、质押、解除质押、重新委托、奖励与佣金领取、治理投票、提案存款和 IBC 转账。每笔交易均按链上保护状态选择签名方式。','Transfers, delegation, undelegation, redelegation, rewards, commission, governance votes, proposal deposits and IBC transfers use account-aware signing.') }}</p>

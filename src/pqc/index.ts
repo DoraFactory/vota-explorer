@@ -7,8 +7,11 @@ import { useBlockchain } from '@/stores/useBlockchain';
 export const pqc = reactive({ visible: false, busy: false, step: '', error: '', receipt: null as any, revision: 0 });
 let client: any;
 let loading: Promise<any> | undefined;
+let connecting = false;
 let widgetProgress: ((status: {title: string; description: string}) => void) | undefined;
 export function setStep(step: string) {
+  // Account connection is not a transaction. Its caller owns inline feedback.
+  if (connecting) return;
   pqc.step = step;
   if (widgetProgress) {
     pqc.visible = false;
@@ -38,6 +41,31 @@ export async function getPqc() {
     return client;
   })().catch(e => { loading = undefined; throw e; });
   return loading;
+}
+export async function checkPqcSigner() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      getPqc().then(client => client.signer.request('ping')),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('PQC Signer detection timed out. Try again.')), 8000); }),
+    ]);
+  } finally { if (timer !== undefined) clearTimeout(timer); }
+}
+export async function connectPqc(owner: string, assertActive: () => void = () => {}) {
+  if (pqc.busy) throw Error('Another operation is in progress');
+  const revision = pqc.revision;
+  const guard = () => {
+    assertActive();
+    if (revision !== pqc.revision || useBlockchain().chainName !== 'doravotatestnet' || useWalletStore().currentAddress !== owner)
+      throw Error('Account or network changed. Start again.');
+    if (useWalletStore().connectedWallet?.wallet !== 'Keplr') throw Error('Connect Keplr before using the PQC signer.');
+  };
+  guard(); connecting = true; pqc.busy = true;
+  try {
+    const client = await getPqc(); guard();
+    const account = await client.connect(owner); guard();
+    return account;
+  } finally { connecting = false; pqc.busy = false; }
 }
 export async function runPqc<T>(action: (client: any) => Promise<T>): Promise<T | undefined> {
   if (pqc.busy) return;
