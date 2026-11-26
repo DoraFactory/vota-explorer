@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+commit=${1:?Expected release commit}
+deployment=${2:-}
+public=https://vota-testnet-explorer.dorafactory.org
+get() {
+  local path=$1
+  shift
+  if [[ -n "$deployment" ]]; then
+    local auth=()
+    if [[ -n "${VERCEL_TESTNET_TOKEN:-}" ]]; then auth+=(--token "$VERCEL_TESTNET_TOKEN"); fi
+    vercel curl "$path" --scope dora-factory --deployment "$deployment" "${auth[@]}" -- --fail --silent --show-error --max-time 30 "$@"
+  else
+    curl --fail --silent --show-error --max-time 30 "$@" "$public$path"
+  fi
+}
+get "/release.json?revision=$commit" | jq -e --arg sha "$commit" '.commit == $sha' >/dev/null
+html=$(get /doravotatestnet/pqcauth)
+[[ "$html" == *'id="app"'* && "$html" == *'type="module"'* ]]
+status=$(get /pqc-rpc/status)
+height=$(jq -er 'select(.result.node_info.network == "vota-testnet") | .result.sync_info.latest_block_height | select(test("^[1-9][0-9]*$"))' <<< "$status")
+headers=$(mktemp)
+trap 'rm -f "$headers"' EXIT
+get /pqc-rest/doravota/pqcauth/v1/params -H "x-cosmos-block-height: $height" -D "$headers" | jq -e '.params | type == "object"' >/dev/null
+tr -d '\r' < "$headers" | grep -Eiq "^x-cosmos-block-height: *$height *$"
+echo "Verified testnet revision $commit and PQCAuth parameters at block $height."

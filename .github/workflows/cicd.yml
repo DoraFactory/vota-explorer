@@ -2,6 +2,7 @@ name: Vota Explorer CI
 on:
   push:
     branches: [master, dev]
+  workflow_dispatch:
   pull_request:
     branches: [master, dev]
 permissions:
@@ -37,6 +38,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Record widget checksums
+        run: sha256sum .reviewed-widget/dist/*
       - name: Install dependencies
         run: |
           npm install --global yarn@1.22.22
@@ -51,3 +54,44 @@ jobs:
             dev) yarn dev-build ;;
             *) echo "Unsupported target branch" >&2; exit 1 ;;
           esac
+      - name: Check PQCAuth flows and package the testnet build
+        if: (github.base_ref || github.ref_name) == 'dev'
+        run: |
+          node --test tests/*.test.cjs
+          node scripts/package-testnet.cjs
+          echo "{\"commit\":\"${GITHUB_SHA}\"}" > .vercel/output/static/release.json
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+        with:
+          name: explorer-testnet-${{ github.sha }}
+          path: .vercel/output/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  deploy-testnet:
+    if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: publish-vota-explorer-testnet
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: team_ZlZUSftPr60QywKCWBYKGqib
+      VERCEL_PROJECT_ID: prj_DPQdUKTcjnaR4Bxu3oOTY0oX8VJD
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: explorer-testnet-${{ github.sha }}
+          path: .vercel/output
+      - run: npm install --global vercel@59.25.0
+      - name: Stage, verify and promote this revision
+        env:
+          VERCEL_TESTNET_TOKEN: ${{ secrets.VERCEL_TESTNET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-testnet.sh
