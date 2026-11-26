@@ -18,7 +18,8 @@
     "add_to_favorite": "Add to favorite",
     "all_blockchains": "All Blockchain",
     "sponsors": "Sponsors",
-    "links": "Links"
+    "links": "Links",
+    "pqcauth": "PQCAuth"
   },
   "pages": {
     "title": "Ping Dashboard",

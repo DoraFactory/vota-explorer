@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia';
 import { useWalletStore } from './useWalletStore';
+import { useStakingStore } from './useStakingStore';
 import { useBlockchain } from './useBlockchain';
 import router from '@/router'
+import { delegateEndpoint } from '@/libs/delegateEndpoint';
 
 let CALLBACK: any = null
 
@@ -41,8 +43,18 @@ export const useTxDialog = defineStore('txDialogStore', {
     open(type: string, param: any, callback?: Function) {
       this.type = type;
       this.sender = this.walletAddress;
-      this.endpoint = this.currentEndpoint || "";
-      this.params = JSON.stringify(param)
+      this.endpoint = delegateEndpoint(type, this.currentEndpoint || "", this.blockchain.chainName, window.location.origin);
+      // Display snapshots only; the widget refreshes network/account state before signing.
+      const staking = useStakingStore();
+      const options = type === 'delegate' && staking.params?.bond_denom && staking.validators.length
+        ? { staking_options: { params: staking.params, validators: staking.validators } } : {};
+      const wallet = useWalletStore();
+      const context = type === 'delegate' ? { form_context: {
+        owner: this.sender, endpoint: this.endpoint,
+        chainId: this.blockchain.current?.chainId || '',
+        balances: wallet.balanceOwner === this.sender && wallet.balanceEndpoint === this.currentEndpoint ? wallet.balances : null,
+      }} : {};
+      this.params = JSON.stringify({ ...param, ...options, ...context })
       if(callback) {
         CALLBACK = callback
       }else {

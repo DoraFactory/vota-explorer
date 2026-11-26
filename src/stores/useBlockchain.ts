@@ -81,6 +81,7 @@ export const useBlockchain = defineStore('blockchain', {
             badgeContent: this.isConsumerChain ? 'Consumer' : undefined,
             badgeClass: 'bg-error',
             children: routes
+              .filter((x) => !x.meta.pqcTestnetOnly || this.chainName === 'doravotatestnet')
               .filter((x) => x.meta.i18n) // defined menu name
               .filter(
                 (x) =>

@@ -12,7 +12,34 @@ import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  server: {
+    host: '127.0.0.1', port: 5173, strictPort: true,
+    proxy: { '/pqc-rpc': { target: 'https://vota-testnet-rpc.dorafactory.org', changeOrigin: true, rewrite: path => path.replace(/^\/pqc-rpc/, '') }, '/pqc-rest': { target: 'https://vota-testnet-rest.dorafactory.org', changeOrigin: true, rewrite: path => path.replace(/^\/pqc-rest/, '') } },
+  },
   plugins: [
+    {
+      name: 'local-pqc-testnet-boundary',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url?.startsWith('/pqc-rpc')) {
+            if (req.url !== '/pqc-rpc/status' || req.method !== 'GET' || (req.headers.origin && req.headers.origin !== 'http://127.0.0.1:5173')) { res.statusCode=403; res.end('Local RPC endpoint refused'); return; }
+            return next();
+          }
+          if (!req.url?.startsWith('/pqc-rest')) return next();
+          const path = req.url.slice('/pqc-rest'.length).split('?')[0];
+          const origin = req.headers.origin;
+          const widgetRead = /^\/cosmos\/(auth\/v1beta1\/accounts\/dora1[0-9a-z]+|bank\/v1beta1\/balances\/dora1[0-9a-z]+|staking\/v1beta1\/(params|validators))$/.test(path);
+          // The SDK checks one key at the same height to confirm a missing policy.
+          const keyPresenceRead = /^\/pqc-rest\/doravota\/pqcauth\/v1\/accounts\/dora1[0-9a-z]+\/keys\?pagination\.limit=1$/.test(req.url);
+          const isRead = req.method === 'GET' && (widgetRead || keyPresenceRead || /^\/(cosmos\/(base\/tendermint\/v1beta1\/(node_info|blocks\/latest)|auth\/v1beta1\/account_info\/dora1[0-9a-z]+|tx\/v1beta1\/txs\/[0-9a-fA-F]{64})|doravota\/pqcauth\/v1\/(params|accounts\/dora1[0-9a-z]+(?:\/keys\/[0-9]+)?))$/.test(path));
+          const isWrite = req.method === 'POST' && /^\/cosmos\/tx\/v1beta1\/(simulate|txs)$/.test(path) && origin === 'http://127.0.0.1:5173';
+          if ((origin && origin !== 'http://127.0.0.1:5173') || (!isRead && !isWrite)) {
+            res.statusCode = 403; res.end('Local testnet endpoint refused'); return;
+          }
+          next();
+        });
+      },
+    },
     vue({
       template: {
         compilerOptions: {

@@ -3,7 +3,17 @@
   "framework": "vite",
   "installCommand": "yarn install --frozen-lockfile",
   "outputDirectory": "dist",
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+  "routes": [
+    {
+      "src": "/(pqc-(?:rest|rpc))(?:/(.*))?",
+      "dest": "/api/pqc?__endpoint=$1/$2"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/.*",
+      "dest": "/index.html"
+    }
   ]
 }
