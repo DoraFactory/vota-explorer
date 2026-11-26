@@ -8,12 +8,14 @@ else
   vc() { vercel "$@" --scope dora-factory --token "$VERCEL_TESTNET_TOKEN"; }
 fi
 : "${GITHUB_SHA:?Missing commit}"
-[[ "$GITHUB_REF" == refs/heads/dev && "$GITHUB_REPOSITORY" == DoraFactory/maci-explorer ]]
-[[ "$VERCEL_PROJECT_ID" == prj_DPQdUKTcjnaR4Bxu3oOTY0oX8VJD && "$VERCEL_ORG_ID" == team_ZlZUSftPr60QywKCWBYKGqib ]]
+[[ "$GITHUB_REF" == refs/heads/dev && "$GITHUB_REPOSITORY" == DoraFactory/maci-explorer ]] || { echo "Unexpected source repository or branch" >&2; exit 1; }
+[[ "$VERCEL_PROJECT_ID" == prj_DPQdUKTcjnaR4Bxu3oOTY0oX8VJD && "$VERCEL_ORG_ID" == team_ZlZUSftPr60QywKCWBYKGqib ]] || { echo "Unexpected deployment target" >&2; exit 1; }
 jq -n --arg org "$VERCEL_ORG_ID" --arg project "$VERCEL_PROJECT_ID" '{orgId:$org,projectId:$project}' > .vercel/project.json
 jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' .vercel/output/static/release.json >/dev/null
 assert_current() {
-  [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq '.object.sha')" == "$GITHUB_SHA" ]] ||
+  local current
+  current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq '.object.sha')
+  [[ "$current" == "$GITHUB_SHA" ]] ||
     { echo "A newer dev revision has superseded this release."; exit 0; }
 }
 assert_current

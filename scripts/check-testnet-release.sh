@@ -16,7 +16,7 @@ get() {
 }
 get "/release.json?revision=$commit" | jq -e --arg sha "$commit" '.commit == $sha' >/dev/null
 html=$(get /doravotatestnet/pqcauth)
-[[ "$html" == *'id="app"'* && "$html" == *'type="module"'* ]]
+[[ "$html" == *'id="app"'* && "$html" == *'type="module"'* ]] || { echo 'Missing Explorer application HTML' >&2; exit 1; }
 status=$(get /pqc-rpc/status)
 height=$(jq -er 'select(.result.node_info.network == "vota-testnet") | .result.sync_info.latest_block_height | select(test("^[1-9][0-9]*$"))' <<< "$status")
 headers=$(mktemp)
