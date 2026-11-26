@@ -18,7 +18,8 @@
     "add_to_favorite": "加入收藏夹",
     "all_blockchains": "全部区块链",
     "sponsors": "赞助商",
-    "links": "链接"
+    "links": "链接",
+    "pqcauth": "PQCAuth"
   },
   "pages": {
     "title": "Ping Dashboard",

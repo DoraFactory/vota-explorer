@@ -4,15 +4,19 @@
   "private": true,
   "target": "",
   "scripts": {
-    "dev": "yarn prepare-widget && vite",
-    "serve": "yarn prepare-widget && vite",
-    "build": "run-p type-check build-only",
-    "dev-build": "run-p type-check build-test",
+    "dev": "yarn prepare-widget && yarn prepare-pqcauth && vite",
+    "serve": "yarn prepare-widget && yarn prepare-pqcauth && vite",
+    "build": "yarn prepare-assets && run-p type-check bundle",
+    "dev-build": "yarn prepare-assets && run-p type-check bundle-test",
     "preview": "vite preview",
     "prepare-widget": "node scripts/prepare-dora-widget.cjs",
-    "build-only": "yarn prepare-widget && vite build",
-    "build-test": "yarn prepare-widget && vite build --mode dev",
-    "type-check": "vue-tsc --noEmit"
+    "build-only": "yarn prepare-assets && yarn bundle",
+    "build-test": "yarn prepare-assets && yarn bundle-test",
+    "type-check": "vue-tsc --noEmit",
+    "prepare-pqcauth": "node scripts/prepare-pqcauth.cjs",
+    "prepare-assets": "yarn prepare-widget && yarn prepare-pqcauth",
+    "bundle": "vite build",
+    "bundle-test": "vite build --mode dev"
   },
   "dependencies": {
     "@chenfengyuan/vue-countdown": "2",

@@ -175,12 +175,14 @@ export const useParamStore = defineStore('paramstore', {
       if (excludes && excludes.indexOf('governance') > -1) {
         return;
       }
-      Promise.all([
+      await Promise.all([
         this.getGovParamsVoting(),
         this.getGovParamsDeposit(),
         this.getGovParamsTally(),
       ]).then((resArr) => {
-        if (this.blockchain.chainName === 'doravotatestnet' && resArr[0]?.params) {
+        // Prefer the complete SDK params on both mainnet and testnet.
+        // Legacy split responses omit expedited proposals and deposit policies.
+        if (resArr[0]?.params) {
           this.gov.items = Object.entries(resArr[0].params).map(([key, value]) => {
             let displayValue: string;
             if (Array.isArray(value)) {

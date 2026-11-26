@@ -15,6 +15,8 @@ export const useWalletStore = defineStore('walletStore', {
   state: () => {
     return {
       balances: [] as Coin[],
+      balanceOwner: '',
+      balanceEndpoint: '',
       delegations: [] as Delegation[],
       unbonding: [] as UnbondingResponses[],
       rewards: {total: [], rewards: []} as DelegatorRewards,
@@ -88,8 +90,12 @@ export const useWalletStore = defineStore('walletStore', {
 
     async loadMyAsset() {
       if (!this.currentAddress) return;
-      this.blockchain.rpc.getBankBalances(this.currentAddress).then((x) => {
+      const owner = this.currentAddress, endpoint = this.blockchain.endpoint?.address;
+      this.blockchain.rpc.getBankBalances(owner).then((x) => {
+        if (this.currentAddress !== owner || this.blockchain.endpoint?.address !== endpoint) return;
         this.balances = x.balances;
+        this.balanceOwner = owner;
+        this.balanceEndpoint = endpoint;
       });
       this.blockchain.rpc
         .getStakingDelegations(this.currentAddress)
