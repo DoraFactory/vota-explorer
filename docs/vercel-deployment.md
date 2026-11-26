@@ -9,3 +9,5 @@ The GitHub Actions workflow for `DoraFactory/maci-explorer` publishes `dev` to t
 5. To retry a failed deployment for the current commit, rerun failed jobs or dispatch **Vota Explorer CI** on `dev`. To roll back, promote the previous known-good deployment in the testnet project's Vercel deployment history, then revert the faulty change on `dev`.
 
 After release, `/release.json` on the public Explorer identifies the live commit. The smoke check is read-only. A wallet transaction needs separate approval and its own chain receipt. Chrome Web Store submission is a separate release.
+
+To verify a replacement deployment token end to end, merge a small PR into `dev` and open the **push** run for that merge commit. Both `build` and `deploy-testnet` must succeed. Compare the merge commit with the `commit` returned by the [public release marker](https://vota-testnet-explorer.dorafactory.org/release.json). The deployment job records the block heights checked before and after promotion.
