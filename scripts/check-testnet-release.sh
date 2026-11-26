@@ -8,7 +8,6 @@ get() {
   shift
   if [[ -n "$deployment" ]]; then
     set -- -- --fail --silent --show-error --max-time 30 "$@"
-    if [[ -n "${VERCEL_TESTNET_TOKEN:-}" ]]; then set -- --token "$VERCEL_TESTNET_TOKEN" "$@"; fi
     vercel curl "$path" --yes --scope dora-factory --deployment "$deployment" "$@"
   else
     curl --fail --silent --show-error --max-time 30 "$@" "$public$path"

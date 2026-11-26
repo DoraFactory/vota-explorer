@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "${1:-}" == --local-session && -z "${GITHUB_ACTIONS:-}" ]]; then
-  vc() { vercel "$@" --scope dora-factory; }
-else
-  : "${VERCEL_TESTNET_TOKEN:?Configure the VERCEL_TESTNET_TOKEN Actions secret}"
-  vc() { vercel "$@" --scope dora-factory --token "$VERCEL_TESTNET_TOKEN"; }
+# Keep authentication in the CLI environment: vercel curl passes unknown flags to curl.
+if [[ "${1:-}" != --local-session || -n "${GITHUB_ACTIONS:-}" ]]; then
+  export VERCEL_TOKEN="${VERCEL_TESTNET_TOKEN:?Configure the VERCEL_TESTNET_TOKEN Actions secret}"
 fi
+vc() { vercel "$@" --scope dora-factory; }
 : "${GITHUB_SHA:?Missing commit}"
 [[ "$GITHUB_REF" == refs/heads/dev && "$GITHUB_REPOSITORY" == DoraFactory/maci-explorer ]] || { echo "Unexpected source repository or branch" >&2; exit 1; }
 [[ "$VERCEL_PROJECT_ID" == prj_DPQdUKTcjnaR4Bxu3oOTY0oX8VJD && "$VERCEL_ORG_ID" == team_ZlZUSftPr60QywKCWBYKGqib ]] || { echo "Unexpected deployment target" >&2; exit 1; }
