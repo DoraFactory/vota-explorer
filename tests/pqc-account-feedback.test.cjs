@@ -4,11 +4,11 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/modules/[chain]/pqcauth/index.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-const code = ts.transpileModule(source + '\nexports.page={checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function fixture({detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
+const code = ts.transpileModule(source + '\nexports.page={manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
   let unmount;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
   const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(){},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
-    useI18n:()=>({locale:{value:'en'}}),useWalletStore:()=>wallet,useBlockchain:()=>({chainName:'doravotatestnet'}),useTxDialog:()=>({}),
+    useRoute:()=>({query:{rotateFor}}),useI18n:()=>({locale:{value:'en'}}),useWalletStore:()=>wallet,useBlockchain:()=>({chainName:'doravotatestnet'}),useTxDialog:()=>({}),
     pqc:{busy:false,revision:0,receipt:null},getPqc:()=>assert.fail('Unexpected account refresh'),runPqc:()=>assert.fail('No transaction UI for detection or connection'),
     checkPqcSigner:()=>{calls.push('ping');return detect();},connectPqc:(owner,guard)=>{calls.push(['connect',owner]);return connect(owner,guard);}};
   vm.runInNewContext(code,context);return {page:context.exports.page,calls,wallet,unmount:()=>unmount()};
@@ -36,4 +36,13 @@ test('unmounted page ignores late detection and account connection results',asyn
   let detect,connect;const f=fixture({detect:()=>new Promise(r=>{detect=r;}),connect:()=>new Promise(r=>{connect=r;})});
   const a=f.page.checkPlugin(),b=f.page.connect();f.unmount();detect(true);connect({owner:'owner'});await Promise.all([a,b]);
   assert.notEqual(f.page.pluginState.value,'ready');assert.notEqual(f.page.connectionState.value,'connected');
+});
+
+test('rotation link never starts a transaction for a different selected wallet',async()=>{
+  const f=fixture({rotateFor:'another-owner'});
+  assert.equal(f.page.wrongRotationOwner.value,true);
+  await f.page.manage('rotate');
+  assert.deepEqual(f.calls,[]);
+  f.wallet.currentAddress='another-owner';
+  assert.equal(f.page.wrongRotationOwner.value,false);
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useWalletStore, useBlockchain, useTxDialog } from '@/stores';
 import { getPqc, pqc, runPqc, checkPqcSigner, connectPqc } from '@/pqc';
@@ -9,6 +10,9 @@ const t = (cn: string, en: string) => zh.value ? cn : en;
 const wallet = useWalletStore(), chain = useBlockchain(), tx = useTxDialog();
 const snapshot = ref<any>(null), loading = ref(false), error = ref('');
 const supported = computed(() => chain.chainName === 'doravotatestnet');
+const route = useRoute();
+const rotationOwner = computed(() => typeof route.query.rotateFor === 'string' ? route.query.rotateFor : '');
+const wrongRotationOwner = computed(() => !!rotationOwner.value && rotationOwner.value !== wallet.currentAddress);
 const policy = computed(() => snapshot.value?.policy?.policy);
 const pendingChange = computed(() => !!policy.value && BigInt(policy.value.pending_effective_height || '0') > 0n);
 const required = computed(() => !!snapshot.value && (policy.value?.self_enforced || snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED' || (snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED' && !!policy.value)));
@@ -47,7 +51,20 @@ async function connect() {
   try { await connectPqc(owner, guard); guard(); connectionState.value = 'connected'; }
   catch (e: any) { if (mounted && v === connectionVersion) { connectionError.value = e.message || String(e); connectionState.value = 'error'; } }
 }
-async function manage(kind: string) { if(wallet.connectedWallet?.wallet !== 'Keplr') { error.value=t('请先连接 Keplr 钱包。','Connect Keplr before using the PQC signer.'); return; } await runPqc(client => client.manage(kind, wallet.currentAddress)); await refresh(); }
+async function manage(kind: string) {
+  if (kind === 'rotate' && wrongRotationOwner.value) return;
+  if (wallet.connectedWallet?.wallet !== 'Keplr') {
+    error.value = t('请先连接 Keplr 钱包。','Connect Keplr before using the PQC signer.');
+    return;
+  }
+  const owner = wallet.currentAddress, revision = pqc.revision;
+  await runPqc(client => {
+    if (!mounted || wallet.currentAddress !== owner || pqc.revision !== revision)
+      throw Error(t('账户已切换，请再次核对。','Account changed. Review the operation again.'));
+    return client.manage(kind, owner);
+  });
+  await refresh();
+}
 async function openTransfer() {
   if (pqc.busy) return;
   tx.open('send', {});
@@ -82,6 +99,7 @@ const explorerTx = computed(() => {
         <div class="flex justify-between gap-4 flex-wrap"><h2 class="text-2xl font-semibold">{{ heading }}</h2><button v-if="wallet.currentAddress" class="btn btn-sm" :disabled="loading || pqc.busy" @click="refresh">{{ t('刷新状态','Refresh status') }}</button></div>
         <p v-if="!wallet.currentAddress" class="mt-4">{{ t('点击右上角连接钱包，然后回到这里继续。','Use Connect wallet in the upper-right corner, then continue here.') }}</p>
         <p v-else class="font-mono text-sm break-all mt-4 opacity-70">{{ wallet.currentAddress }}</p>
+        <p v-if="rotationOwner" class="mt-4 break-all" role="status">{{ wrongRotationOwner ? t('请在 Keplr 切换到要轮换密钥的账户：','Select this account in Keplr to rotate its signing key:') + ' ' + rotationOwner : snapshot && !policy ? t('此账户尚未注册 PQC 密钥，注册后才能轮换。','Register this account’s PQC keys before rotating.') : t('选择「轮换签名密钥」，然后在插件中保存新密钥的备份。','Choose Rotate signing key, then save the new backup in PQC Signer.') }}</p>
         <p v-if="error" class="mt-5 text-error">{{ error }}</p>
         <p v-if="snapshot" class="mt-3 text-sm opacity-60">vota-testnet · {{ t('区块','Block') }} {{ snapshot.height }}</p>
         <p v-if="pendingChange" class="mt-5">{{ t('链上变更尚未生效，请稍后刷新。','The chain change is not active yet. Refresh shortly.') }}</p>
@@ -90,6 +108,7 @@ const explorerTx = computed(() => {
           <button v-if="!policy" class="btn btn-primary" :disabled="pqc.busy" @click="manage('register')">{{ t('开启 PQC 保护','Enable PQC protection') }}</button>
           <button v-else-if="!policy.self_enforced" class="btn btn-primary" :disabled="pqc.busy" @click="manage('enable')">{{ t('重新开启保护','Re-enable protection') }}</button>
           <button v-if="policy && required" class="btn btn-primary" :disabled="pqc.busy" @click="openTransfer">{{ t('转账','Send DORA') }}</button>
+          <button v-if="policy" class="btn btn-outline" :disabled="pqc.busy || wrongRotationOwner" @click="manage('rotate')">{{ t('轮换签名密钥','Rotate signing key') }}</button>
           <button v-if="policy?.self_enforced && snapshot.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_OPTIONAL'" class="btn btn-ghost" :disabled="pqc.busy" @click="manage('disable')">{{ t('关闭保护','Turn off protection') }}</button>
         </div>
         <p v-if="wallet.currentAddress && snapshot && !pendingChange && !pending" class="mt-3 text-sm opacity-70">{{ t('连接时会读取 Keplr 当前账户的地址和公钥，用于匹配 PQC 密钥；不会签署或发送交易。', 'Connecting reads your current Keplr address and public key to match the PQC key. It does not sign or send a transaction.') }}</p>
