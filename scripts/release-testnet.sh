@@ -19,8 +19,9 @@ assert_current() {
     { echo "A newer dev revision has superseded this release."; exit 0; }
 }
 assert_current
-deployment=$(vc deploy --prebuilt --archive=tgz --prod --skip-domain --yes --json |
-  jq -er '.deployment.id | select(test("^dpl_[A-Za-z0-9]+$"))')
+# The CLI returns the deployment directly in CI and wraps it in agent mode.
+result=$(vc deploy --prebuilt --archive=tgz --prod --skip-domain --yes --json)
+deployment=$(jq -er '(.deployment // .) | select(.readyState == "READY") | .id | strings | select(test("^dpl_[A-Za-z0-9]+$"))' <<< "$result")
 bash scripts/check-testnet-release.sh "$GITHUB_SHA" "$deployment"
 assert_current
 vc promote "$deployment" --yes
