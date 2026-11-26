@@ -9,7 +9,7 @@ get() {
   if [[ -n "$deployment" ]]; then
     local auth=()
     if [[ -n "${VERCEL_TESTNET_TOKEN:-}" ]]; then auth+=(--token "$VERCEL_TESTNET_TOKEN"); fi
-    vercel curl "$path" --scope dora-factory --deployment "$deployment" "${auth[@]}" -- --fail --silent --show-error --max-time 30 "$@"
+    vercel curl "$path" --yes --scope dora-factory --deployment "$deployment" "${auth[@]}" -- --fail --silent --show-error --max-time 30 "$@"
   else
     curl --fail --silent --show-error --max-time 30 "$@" "$public$path"
   fi

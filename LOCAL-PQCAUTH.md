@@ -1,34 +1,24 @@
 # Local PQCAuth testnet integration
 
-GitHub integration snapshot authorized on 2026-11-13, before multi-account UX work. All three repositories use `feat/local-pqcauth-integration`. This is not a production release; deployment and real-wallet acceptance remain separate.
-
-## Local repositories
-
-- Explorer: this checkout, branch `feat/local-pqcauth-integration`, based on `70fc834`.
-- Widget: sibling `ping-widget-sdk055`, same feature branch; exact source commit in `widget-manifest.json`.
-- Client/signer: sibling `pqcauth-client`, same feature branch; exact source commit in `pqcauth-manifest.json`.
-
-Node 24.14.0 is used for this local build. Dependencies remain locked. SDK and widget artifacts are local source builds, never CDN replacements.
+The release branch is `dev`. See [the testnet release procedure](docs/vercel-deployment.md) for CI, the public Explorer and rollback.
 
 ## Build and start
 
-From the client checkout: `npm run check`.
-From the widget checkout: `npm ci`, `node --test tests/*.test.mjs`, `npm run build`.
+Build the pinned widget with the container command in [WIDGET-BUILD.md](WIDGET-BUILD.md). For local extension testing, build the client with `npm run check` in its checkout. The Explorer includes its reviewed browser SDK in `vendor/pqcauth`.
 
-The Explorer manifests pin the reviewed build outputs. If source changes, review the diff and refresh the corresponding artifact hashes; do not bypass checksum verification. `source_commit` pins the committed source used for each build. The widget polyfill embeds its build directory; the current manifest records that directory. A different build environment can change hashes and requires reviewing/regenerating them. The existing deployment workflow has not been enabled for this feature branch or adapted for these local artifacts.
+The Explorer manifests pin the reviewed build outputs. If source changes, review the diff and refresh the corresponding artifact hashes; do not bypass checksum verification. `source_commit` pins the committed source used for each build. The widget polyfill embeds its build directory; the current manifest records that directory. A different build environment can change hashes and requires reviewing/regenerating them. The dev workflow builds the pinned widget and verifies both manifests.
 
 From this Explorer checkout:
 
 ```sh
 export VOTA_WIDGET_DIST="../ping-widget-sdk055/dist"
-export PQCAUTH_DIST="../pqcauth-client/apps/portal/dist"
 yarn install --frozen-lockfile
 yarn dev-build
 yarn dev --mode dev
 ```
 
 Open `http://127.0.0.1:5173/doravotatestnet/pqcauth`.
-Load or reload `../pqcauth-client/apps/signer/dist` in Chrome. The extension is **Dora PQC Signer**, ID `nfnodjgmomnidinilhldbdfpkiobcoid`. It is separate from the old experimental extension.
+Load or reload `../pqcauth-client/apps/signer/dist-local` in Chrome. The extension is **Dora PQC Signer**, ID `nfnodjgmomnidinilhldbdfpkiobcoid`. It is separate from the old experimental extension.
 
 The dev server binds only to loopback. `/pqc-rest` and `/pqc-rpc/status` proxy fixed testnet upstreams; foreign-origin writes and unrelated paths are refused. The proxy preserves pinned-height response headers that public CORS does not expose. This is a local dev integration, not a production proxy deployment.
 
