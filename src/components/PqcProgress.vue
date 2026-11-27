@@ -2,7 +2,7 @@
 import { computed, ref, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { pqc } from '@/pqc';
-import { steps } from '@/pqc/messages';
+import { steps, signerErrorText } from '@/pqc/messages';
 const { locale } = useI18n();
 const zh = computed(() => ['cn', 'zh', 'zh-CN'].includes(locale.value));
 const dialog = ref<HTMLDialogElement>();
@@ -15,7 +15,7 @@ const displayError = computed(() => {
   if (/Account or network changed|Keplr account changed/.test(pqc.error)) return '账户或网络已切换，请重新发起操作。';
   if (/transaction is pending/.test(pqc.error)) return '上一笔交易的结果尚未确定，请先到 PQCAuth 查询结果，不要重复提交。';
   if (/Request rejected/.test(pqc.error)) return '你已取消签名请求。';
-  return pqc.error;
+  return signerErrorText(pqc.error, true);
 });
 function close() { pqc.visible = false; }
 </script>

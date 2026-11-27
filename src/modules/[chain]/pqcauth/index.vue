@@ -3,6 +3,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useWalletStore, useBlockchain, useTxDialog } from '@/stores';
+import { signerErrorText } from '@/pqc/messages';
 import { getPqc, pqc, runPqc, checkPqcSigner, connectPqc } from '@/pqc';
 const { locale } = useI18n();
 const zh = computed(() => ['cn','zh','zh-CN'].includes(locale.value));
@@ -41,7 +42,7 @@ const connectionMessage = computed(() => {
   if (/rejected|closed|expired/i.test(message)) return t('连接已取消或已过期，可重新连接。', 'The connection was cancelled or expired. You can connect again.');
   if (/PQC Signer is unavailable|Install PQC Signer/.test(message)) return t('未检测到 PQC 插件，请安装或启用后刷新页面。', 'PQC Signer is unavailable. Install or enable it, then reload this page.');
   if (/Account or network changed/.test(message)) return t('账户或网络已切换，请重新连接。', 'The account or network changed. Connect again.');
-  return message;
+  return signerErrorText(message, zh.value);
 });
 async function connect() {
   if (pqc.busy || connectionState.value === 'connecting') return;
@@ -100,7 +101,7 @@ const explorerTx = computed(() => {
         <p v-if="!wallet.currentAddress" class="mt-4">{{ t('点击右上角连接钱包，然后回到这里继续。','Use Connect wallet in the upper-right corner, then continue here.') }}</p>
         <p v-else class="font-mono text-sm break-all mt-4 opacity-70">{{ wallet.currentAddress }}</p>
         <p v-if="rotationOwner" class="mt-4 break-all" role="status">{{ wrongRotationOwner ? t('请在 Keplr 切换到要轮换密钥的账户：','Select this account in Keplr to rotate its signing key:') + ' ' + rotationOwner : snapshot && !policy ? t('此账户尚未注册 PQC 密钥，注册后才能轮换。','Register this account’s PQC keys before rotating.') : t('选择「轮换签名密钥」，然后在插件中保存新密钥的备份。','Choose Rotate signing key, then save the new backup in PQC Signer.') }}</p>
-        <p v-if="error" class="mt-5 text-error">{{ error }}</p>
+        <p v-if="error" class="mt-5 text-error">{{ signerErrorText(error, zh) }}</p>
         <p v-if="snapshot" class="mt-3 text-sm opacity-60">vota-testnet · {{ t('区块','Block') }} {{ snapshot.height }}</p>
         <p v-if="pendingChange" class="mt-5">{{ t('链上变更尚未生效，请稍后刷新。','The chain change is not active yet. Refresh shortly.') }}</p>
         <div v-if="wallet.currentAddress && snapshot && !pendingChange && !pending" class="mt-6 flex flex-wrap gap-3">

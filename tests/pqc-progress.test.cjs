@@ -8,7 +8,7 @@ const code = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.Co
 function fixture(fail=false){
   const states=[], settled=[], calls=[];
   const ctx={exports:{},setTimeout,clearTimeout,reactive:x=>x,watch(){},i18n:{global:{locale:{value:'cn'}}},
-    steps:{checking:['Checking','Account','检查','账户'],pqc:['PQC','Approve','签名','确认'],error:['Error','Stopped','失败','停止'],done:['Done','Confirmed','完成','确认']},
+    signerErrorText:message=>message,steps:{checking:['Checking','Account','检查','账户'],pqc:['PQC','Approve','签名','确认'],error:['Error','Stopped','失败','停止'],done:['Done','Confirmed','完成','确认']},
     window:{fetch(){},addEventListener(){}},useBlockchain:()=>({chainName:'doravotatestnet'}),useWalletStore:()=>({currentAddress:'owner',connectedWallet:{wallet:'Keplr'}}),
     loadSdk:async()=>({SignerChain:class{},ExplorerCoordinator:class{
       constructor(options){this.options=options;this.signer={request:async method=>{calls.push(method);if(fail)throw Error('Plugin unavailable');return {version:1};}};}

@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue';
 import i18n from '@/plugins/i18n';
-import { steps } from './messages';
+import { steps, signerErrorText } from './messages';
 import { useWalletStore } from '@/stores/useWalletStore';
 import { useBlockchain } from '@/stores/useBlockchain';
 
@@ -90,6 +90,7 @@ export function installPqc() {
       try { return await (await getPqc()).execute(context, classic); }
       catch (e: any) {
         const zh = ['cn','zh','zh-CN'].includes(String(i18n.global.locale.value));
+        if (zh && e instanceof Error) e.message = signerErrorText(e.message, true);
         if (e.code === 'SIGNER_UPDATE_REQUIRED' && zh) e.message = '当前运行的 PQC 插件尚不支持这类交易。请在 Chrome 扩展程序中重新加载 Dora PQC Signer，再刷新此页面。尚未签名或发送交易。';
         if (zh && e.message === 'Protection is active. Reopen the form to review the signer fee.') e.message = '账户已启用 PQC 保护。请重新打开交易表单，在签名器中核对手续费。';
         pqc.error = e.message || String(e); setStep('error'); throw e;

@@ -14,3 +14,13 @@ export const steps: Record<string, [string, string, string, string]> = {
   done: ['Ready', 'You can continue.', '已完成', '可以继续下一步。'],
   error: ['Operation stopped', 'No automatic retry will be made. If a hash was saved, check its result before trying again.', '操作已停止', '不会自动重试。如果已保存交易哈希，请先查询结果。'],
 };
+
+const signerErrorsZh: Record<string, string> = {
+  'Another approval is open. Complete or close it first.': '已有一个审批窗口。请先完成或关闭该请求，再重试。',
+  'Connection interrupted. Reconnect in Explorer.': '连接已中断，请重新连接 PQC 签名器。',
+  'Signer request interrupted. Reopen the request in Explorer.': '签名器请求已中断，请重新发起请求。',
+  'Block time is outside the allowed range. Check your system clock and whether the testnet node is up to date.': '区块时间超出允许范围。请检查电脑的系统时间，并确认测试网节点已同步。',
+};
+export function signerErrorText(message: string, chinese: boolean) {
+  return chinese ? signerErrorsZh[message] ?? message : message;
+}

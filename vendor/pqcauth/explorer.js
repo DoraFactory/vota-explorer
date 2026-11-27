@@ -5402,6 +5402,28 @@ var PqcSignerClient = class {
     else if (method === "sign") intentRequest(args);
     else if (method === "ping") exact(args, []);
     else throw Error("Unsupported signer method");
+    if (method === "connect") return this.connectWithTicket(args);
+    return this.send(method, args);
+  }
+  async connectWithTicket(wallet) {
+    let ticket;
+    try {
+      ticket = await this.send("startConnect", wallet);
+    } catch (error) {
+      if (error.message === "Unsupported signer method") return this.send("connect", wallet);
+      throw error;
+    }
+    if (typeof ticket?.requestId !== "string") throw Error("Invalid connection response");
+    const deadline = Date.now() + SIGNER_SETUP_MAX_MS + 5e3;
+    while (Date.now() < deadline) {
+      const result = await this.send("connectionStatus", { requestId: ticket.requestId });
+      if (result?.account) return result.account;
+      if (result?.pending !== true) throw Error("Invalid connection response");
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    throw Error("Connection interrupted. Reconnect in Explorer.");
+  }
+  send(method, args) {
     return new Promise((resolve, reject) => {
       if (!this.runtime?.sendMessage) return reject(Error("Install PQC Signer in Chrome, then reload this page."));
       const needsApproval = method === "connect" || method === "sign";
@@ -5412,7 +5434,12 @@ var PqcSignerClient = class {
       );
       this.runtime.sendMessage(SIGNER_EXTENSION_ID, { channel: SIGNER_CHANNEL, method, args }, (response) => {
         clearTimeout(timer);
-        if (this.runtime.lastError) return reject(Error("PQC Signer is unavailable. Check that it is installed and enabled."));
+        const runtimeError = this.runtime.lastError;
+        if (runtimeError) {
+          if (/port closed|channel closed|asynchronous response.*closed/i.test(runtimeError.message))
+            return reject(Error("Signer request interrupted. Reopen the request in Explorer."));
+          return reject(Error("PQC Signer is unavailable. Check that it is installed and enabled."));
+        }
         if (response?.ok !== true) return reject(Error(response?.error || "Signer closed or unavailable."));
         resolve(response.result);
       });
@@ -5430,6 +5457,10 @@ var PqcSignerClient = class {
 };
 
 // ../../packages/sdk/src/signer-chain.js
+function checkBlockTime(time) {
+  if (!Number.isFinite(time) || Math.abs(Date.now() - time) > 12e4)
+    throw Error("Block time is outside the allowed range. Check your system clock and whether the testnet node is up to date.");
+}
 var SignerChain = class {
   constructor(fetcher = globalThis.fetch.bind(globalThis), base = SIGNER_NETWORK.rest, rpc = SIGNER_NETWORK.rpc) {
     this.fetcher = fetcher;
@@ -5475,8 +5506,9 @@ var SignerChain = class {
     });
     const pinnedState = this.status().then(async (h) => {
       const time2 = Date.parse(h?.time);
-      if (h?.chain_id !== SIGNER_NETWORK.chainId || !Number.isFinite(time2) || Math.abs(Date.now() - time2) > 12e4)
+      if (h?.chain_id !== SIGNER_NETWORK.chainId)
         throw Error("Testnet identity, version or freshness mismatch");
+      checkBlockTime(time2);
       const height2 = uint64(h.height), pinned = height2.toString();
       if (height2 === 0n || height2 > 0x7fffffffffffffffn) throw Error("Invalid chain account or block height");
       const [params2, policy2, account2] = await Promise.all([
@@ -5487,7 +5519,8 @@ var SignerChain = class {
       return { height: height2, time: time2, params: params2, policy: policy2, account: account2 };
     });
     const [, { height, time, params, policy, account }] = await Promise.all([nodeIdentity, pinnedState]);
-    if (params.params?.network_id !== SIGNER_NETWORK.networkId || Math.abs(Date.now() - time) > 12e4 || params.effective_emergency_mode !== "EMERGENCY_MODE_NORMAL") throw Error("Testnet identity, version, freshness or emergency state mismatch");
+    checkBlockTime(time);
+    if (params.params?.network_id !== SIGNER_NETWORK.networkId || params.effective_emergency_mode !== "EMERGENCY_MODE_NORMAL") throw Error("Testnet identity, version, freshness or emergency state mismatch");
     if (!["ENFORCEMENT_MODE_OPTIONAL", "ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED", "ENFORCEMENT_MODE_REQUIRED"].includes(params.effective_enforcement_mode)) throw Error("PQC enforcement is disabled or unknown");
     if (!account.info) throw Error("Invalid chain account or block height");
     return { height: height.toString(), params, policy, info: account.info };
