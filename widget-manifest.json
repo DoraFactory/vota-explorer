@@ -3,12 +3,12 @@
   "source_repository": "https://github.com/DoraFactory/ping-widget",
   "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
   "files": {
-    "main-e2244c71.js": "5d7b18c86c07f78730a44997b1037c00ee4f0b80bd67e54a6acefd2fd8d36d26",
-    "query.lcd-2ffd9d9a.js": "632a7ac203bf2e1fc40ff6c295c20759833b83e05b7b78a80f1b6f29ba35e911",
-    "query.rpc.Query-0ed31bf3.js": "949d7d848d4e32ccb8af9803d53678edffd0282cafd7c5ec62650d1fab83ade0",
-    "tx.rpc.msg-bb9c990d.js": "520b0b9bcc856376e5598205f10605628baf8d79c16ca72cf1f7017587cf9560",
-    "widget.js": "b26a16a847e81cf4af9de69d00e3b75804d2921fa4f0c89ea9b559668db174c2",
-    "widget.umd.cjs": "04385e447a91de24290f549e937d79c7c238e6006aaf2725bad06100e883582b"
+    "main-dc8b87af.js": "927edf201ac584783aae0abe0f3401d9987d5fc4bcf4c16ad4bb9ac43e62c9d3",
+    "query.lcd-1fefcacc.js": "dfb5e858306658c0bfd5aa49f81bf7fa95769ca45d90e7edb25e041916dd14c4",
+    "query.rpc.Query-e8886300.js": "529ff40e5f87b3c2f96946bb1589ceb034c19080ee996d1a8e487b43c460f46a",
+    "tx.rpc.msg-2ab30917.js": "7b7d3cfab8d28d84cab215b08e5b595af2b0d1adf6b3cc75f90bfabb269dd025",
+    "widget.js": "2997b0b0375fb9d30ccd73473a9860587bc71fa1be4e46d024f5b09a6b9cdbc1",
+    "widget.umd.cjs": "f1f11e1e5861c0611f4557850b99c3acb880919111db2f3eca003aa11f2085f7"
   },
   "build_environment": {
     "node": "22.23.2",
@@ -16,5 +16,5 @@
     "directory": "/work",
     "image": "node@sha256:7725a5c2c83eed1d36258c66efae14b1ceccd021db9ed1d9559d3335ed3d68ed"
   },
-  "source_commit": "1058340c303f7579b06ab628f702da1b789266c3"
+  "source_commit": "e709e41109b03a50365bce0c02b7300bf5f12098"
 }

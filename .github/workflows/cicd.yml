@@ -34,7 +34,7 @@ jobs:
           docker run --rm --platform linux/amd64 --cpus 2 --memory 6g \
             -v "$PWD:/work" -w /work \
             node@sha256:7725a5c2c83eed1d36258c66efae14b1ceccd021db9ed1d9559d3335ed3d68ed \
-            sh -c 'npm ci && npm run build'
+            sh -c 'npm ci && node --test tests/*.test.mjs && npm run build'
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

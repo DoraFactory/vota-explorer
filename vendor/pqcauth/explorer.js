@@ -3060,7 +3060,7 @@ var EXPLORER_TYPES = Object.freeze([B + "MsgSend", S + "MsgDelegate", S + "MsgUn
 function fields(v, required, optional = []) {
   if (!v || typeof v !== "object" || Array.isArray(v) || Object.keys(v).some((k) => ![...required, ...optional].includes(k)) || required.some((k) => !Object.hasOwn(v, k))) throw Error("Invalid transaction message fields");
 }
-function text(v, max = 256) {
+function transactionText(v, max = 256) {
   if (typeof v !== "string" || new TextEncoder().encode(v).length > max || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(v)) throw Error("Invalid transaction text");
   return v;
 }
@@ -3123,7 +3123,7 @@ function normalizeMessages(messages, owner) {
       case G + "MsgVote":
         fields(v, ["proposalId", "voter", "option"], ["metadata"]);
         if (!Number.isInteger(v.option) || v.option < 1 || v.option > 4) throw Error("Invalid vote option");
-        value = { proposalId: number(v.proposalId, true), voter: signer(v.voter, owner), option: v.option, metadata: text(v.metadata ?? "") };
+        value = { proposalId: number(v.proposalId, true), voter: signer(v.voter, owner), option: v.option, metadata: transactionText(v.metadata ?? "") };
         break;
       case G + "MsgDeposit":
         fields(v, ["proposalId", "depositor", "amount"]);
@@ -3134,7 +3134,7 @@ function normalizeMessages(messages, owner) {
         if (v.sourcePort !== "transfer" || typeof v.sourceChannel !== "string" || !/^channel-(0|[1-9][0-9]{0,19})$/.test(v.sourceChannel)) throw Error("Invalid IBC source channel");
         const h = v.timeoutHeight ?? { revisionNumber: "0", revisionHeight: "0" };
         fields(h, ["revisionNumber", "revisionHeight"]);
-        value = { sourcePort: v.sourcePort, sourceChannel: v.sourceChannel, token: coin2(v.token), sender: signer(v.sender, owner), receiver: text(v.receiver), timeoutHeight: { revisionNumber: number(h.revisionNumber), revisionHeight: number(h.revisionHeight) }, timeoutTimestamp: number(v.timeoutTimestamp ?? "0"), memo: text(v.memo ?? "") };
+        value = { sourcePort: v.sourcePort, sourceChannel: v.sourceChannel, token: coin2(v.token), sender: signer(v.sender, owner), receiver: transactionText(v.receiver), timeoutHeight: { revisionNumber: number(h.revisionNumber), revisionHeight: number(h.revisionHeight) }, timeoutTimestamp: number(v.timeoutTimestamp ?? "0"), memo: transactionText(v.memo ?? "") };
         if (!value.receiver || value.receiver.trim() !== value.receiver || !BigInt(value.timeoutTimestamp) && !BigInt(value.timeoutHeight.revisionHeight)) throw Error("IBC receiver or timeout is missing");
         break;
       }
@@ -5250,6 +5250,7 @@ async function submitOnce({
 }
 
 // ../../packages/sdk/src/public-testnet-site.js
+var STORE_SIGNER_ID = null;
 var explorerOrigin = "https://vota-testnet-explorer.dorafactory.org";
 var SIGNER_EXPLORER_URL = explorerOrigin + "/doravotatestnet/pqcauth";
 var SIGNER_ORIGINS = Object.freeze([explorerOrigin]);
@@ -5264,6 +5265,7 @@ var SIGNER_NETWORK = Object.freeze({
   rest: "https://vota-testnet-rest.dorafactory.org",
   rpc: "https://vota-testnet-rpc.dorafactory.org",
   gasPrice: "10000000000",
+  maxGas: "2000000",
   // Reference implementation for diagnostics. Compatibility is checked against chain state.
   commit: "2b2cc79a339f82d0351fed125bcdbdbc65f75f9e",
   origin: SIGNER_ORIGINS[0]
@@ -5272,7 +5274,8 @@ var ACTIONS = ["register", "rotate", "transfer", "send", "delegate", "explorer",
 var MEMOS = Object.freeze({ rotate: "Rotate PQC signing key", register: "Enable PQC protection; no transfer; network fee only", transfer: "PQC + Keplr self-transfer test: 0.001 DORA", disable: "Turn off PQC protection; no transfer; network fee only", enable: "Re-enable PQC protection; no transfer; network fee only" });
 
 // ../../packages/sdk/src/signer-id.js
-var SIGNER_EXTENSION_ID = "nfnodjgmomnidinilhldbdfpkiobcoid";
+var UNPACKED_SIGNER_ID = "nfnodjgmomnidinilhldbdfpkiobcoid";
+var SIGNER_EXTENSION_ID = STORE_SIGNER_ID ?? UNPACKED_SIGNER_ID;
 
 // ../../packages/sdk/src/signer-protocol.js
 var movementFields = (kind) => kind === "send" ? ["recipient", "amount", "memo"] : kind === "delegate" ? ["validator", "amount", "memo"] : kind === "explorer" ? ["messages", "memo"] : [];
@@ -5298,12 +5301,9 @@ function intentRequest(r) {
     if (r.kind === "send") decodeAddress(r.recipient);
     else decodeAddress(r.validator, "doravaloper");
     if (typeof r.amount !== "string" || !/^[1-9][0-9]{0,77}$/.test(r.amount) || BigInt(r.amount) >= 1n << 256n) throw Error("Invalid transfer amount");
-    if (typeof r.memo !== "string" || new TextEncoder().encode(r.memo).length > 256) throw Error("Memo exceeds 256 bytes");
   }
-  if (r.kind === "explorer") {
-    validateMessages(r.messages, r.owner);
-    if (typeof r.memo !== "string" || new TextEncoder().encode(r.memo).length > 256) throw Error("Memo exceeds 256 bytes");
-  }
+  if (r.kind === "explorer") validateMessages(r.messages, r.owner);
+  if (["send", "delegate", "explorer"].includes(r.kind)) transactionText(r.memo);
   if (!ACTIONS.includes(r.kind)) throw Error("Unsupported transaction intent");
   return r;
 }
@@ -5315,7 +5315,7 @@ function validatePlan(d) {
     if (typeof d[field] !== "string" || d[field].length > 30 || !/^(0|[1-9][0-9]*)$/.test(d[field])) throw Error("Invalid numeric field");
     if (field !== "feeAmount") uint64(d[field], field);
   }
-  if (d.feeAmount.length > 30 || BigInt(d.gasLimit) < 1n || BigInt(d.gasLimit) > 2000000n || BigInt(d.feeAmount) !== BigInt(d.gasLimit) * BigInt(SIGNER_NETWORK.gasPrice) || BigInt(d.timeoutHeight) < 1n || BigInt(d.timeoutHeight) > 0x7fffffffffffffffn) throw Error("Fee or validity exceeds limits");
+  if (d.feeAmount.length > 30 || BigInt(d.gasLimit) < 1n || BigInt(d.gasLimit) > BigInt(SIGNER_NETWORK.maxGas) || BigInt(d.feeAmount) !== BigInt(d.gasLimit) * BigInt(SIGNER_NETWORK.gasPrice) || BigInt(d.timeoutHeight) < 1n || BigInt(d.timeoutHeight) > 0x7fffffffffffffffn) throw Error("Fee or validity exceeds limits");
   publicBytes(d.signingPublicKey, 1952);
   publicBytes(d.recoveryPublicKey, 1952);
   if (d.signingPublicKey === d.recoveryPublicKey) throw Error("Signing and recovery keys must differ");

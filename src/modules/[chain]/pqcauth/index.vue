@@ -93,7 +93,7 @@ const explorerTx = computed(() => {
 <template>
   <div class="max-w-5xl mx-auto space-y-6">
     <div><h1 class="text-3xl font-bold">PQCAuth</h1><p class="mt-3 opacity-70">{{ t('为你的账户增加 PQC 签名保护。密钥由 PQC 签名器插件保管。','Add PQC signing protection to your account. PQC keys stay in the signer extension.') }}</p></div>
-    <div v-if="!supported" class="alert">{{ t('本地联调仅支持 Dora Vota 测试网。','This local integration supports the Dora Vota testnet only.') }}</div>
+    <div v-if="!supported" class="alert">{{ t('PQC 签名目前适用于 Dora Vota 测试网。','PQC signing is available on the Dora Vota testnet.') }}</div>
     <template v-else>
       <section class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">
         <div class="flex justify-between gap-4 flex-wrap"><h2 class="text-2xl font-semibold">{{ heading }}</h2><button v-if="wallet.currentAddress" class="btn btn-sm" :disabled="loading || pqc.busy" @click="refresh">{{ t('刷新状态','Refresh status') }}</button></div>
@@ -131,7 +131,7 @@ const explorerTx = computed(() => {
         </div>
         <h2 class="text-xl font-semibold">{{ t('如何使用','How it works') }}</h2>
         <ol class="list-decimal ml-5 mt-5 space-y-4 opacity-80"><li>{{ t('连接 Keplr。普通账户可以继续正常转账，不需要安装 PQC 插件。','Connect Keplr. Ordinary accounts can continue transferring without the PQC extension.') }}</li><li>{{ t('要开启保护，请连接 Dora PQC Signer，在插件中创建或导入密钥、保存并核对备份。','To enable protection, connect Dora PQC Signer. Create or import keys and check backups inside the extension.') }}</li><li>{{ t('注册时先在插件核对，再到 Keplr 确认。保护生效后，转账和质押会自动唤起两次确认。','Review registration in the signer, then confirm in Keplr. Once active, transfers and delegation automatically request both approvals.') }}</li></ol>
-        <p class="mt-5 opacity-70">{{ t('本次联调支持转账、质押、解除质押、重新委托、奖励与佣金领取、治理投票、提案存款和 IBC 转账。每笔交易均按链上保护状态选择签名方式。','Transfers, delegation, undelegation, redelegation, rewards, commission, governance votes, proposal deposits and IBC transfers use account-aware signing.') }}</p>
+        <p class="mt-5 opacity-70">{{ t('测试网支持转账、质押、解除质押、重新委托、奖励与佣金领取、治理投票、提案存款和 IBC 转账。每笔交易均按链上保护状态选择签名方式。','Transfers, delegation, undelegation, redelegation, rewards, commission, governance votes, proposal deposits and IBC transfers use account-aware signing.') }}</p>
       </section>
     </template>
   </div>
