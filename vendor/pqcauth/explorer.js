@@ -5249,6 +5249,11 @@ async function submitOnce({
   return pending;
 }
 
+// ../../packages/sdk/src/public-testnet-site.js
+var explorerOrigin = "https://vota-testnet-explorer.dorafactory.org";
+var SIGNER_EXPLORER_URL = explorerOrigin + "/doravotatestnet/pqcauth";
+var SIGNER_ORIGINS = Object.freeze([explorerOrigin]);
+
 // ../../packages/sdk/src/signer-config.js
 var SIGNER_CHANNEL = "dorafactory-pqc-signer-v1";
 var SIGNER_IDLE_MS = 5 * 60 * 1e3;
@@ -5258,13 +5263,13 @@ var SIGNER_NETWORK = Object.freeze({
   networkId: "0XSwgkx4YtjVQ27PGAvvRNVehBUCpPYruAazPamiX0M=",
   rest: "https://vota-testnet-rest.dorafactory.org",
   rpc: "https://vota-testnet-rpc.dorafactory.org",
-  commit: "7cd976b85de27f43fc06cc434299567f30ef23ca",
   gasPrice: "10000000000",
-  origin: "http://127.0.0.1:8787"
+  // Reference implementation for diagnostics. Compatibility is checked against chain state.
+  commit: "2b2cc79a339f82d0351fed125bcdbdbc65f75f9e",
+  origin: SIGNER_ORIGINS[0]
 });
 var ACTIONS = ["register", "rotate", "transfer", "send", "delegate", "explorer", "disable", "enable"];
 var MEMOS = Object.freeze({ rotate: "Rotate PQC signing key", register: "Enable PQC protection; no transfer; network fee only", transfer: "PQC + Keplr self-transfer test: 0.001 DORA", disable: "Turn off PQC protection; no transfer; network fee only", enable: "Re-enable PQC protection; no transfer; network fee only" });
-var SIGNER_ORIGINS = Object.freeze([SIGNER_NETWORK.origin, "http://127.0.0.1:5173"]);
 
 // ../../packages/sdk/src/signer-id.js
 var SIGNER_EXTENSION_ID = "nfnodjgmomnidinilhldbdfpkiobcoid";
@@ -5372,6 +5377,9 @@ function verifySignerResult(request, account, result, algorithm) {
   if (account.owner !== request.owner) throw Error("Signer account mismatch");
   exact(result, ["plan", "proofs", "bodyBytes", "authInfoBytes"]);
   const d = validatePlan(result.plan);
+  if (account.replacementPublicKey && account.replacementPublicKey === d.signingPublicKey) {
+    account = { ...account, signingPublicKey: account.replacementPublicKey };
+  }
   if (["owner", "walletPublicKey", "kind", ...movementFields(request.kind)].some((k) => k === "messages" ? canonical(request[k]) !== canonical(d[k]) : request[k] !== d[k]) || account.signingPublicKey !== d.signingPublicKey || account.recoveryPublicKey !== d.recoveryPublicKey) throw Error("Signer result differs from approved account or intent");
   exact(result.proofs, d.kind === "register" ? ["signing", "recovery"] : d.kind === "rotate" ? ["replacement", "transaction"] : ["transaction"]);
   if (d.kind === "rotate" && !algorithm.verify(publicBytes(result.proofs.replacement, 3309), rotationProofDocument(d), publicBytes(d.newSigningPublicKey, 1952))) throw Error("Invalid replacement key proof");
@@ -5462,7 +5470,7 @@ var SignerChain = class {
   }
   async snapshot(owner) {
     const nodeIdentity = this.query("/cosmos/base/tendermint/v1beta1/node_info").then((node) => {
-      if (node.default_node_info?.network !== SIGNER_NETWORK.chainId || node.application_version?.git_commit !== SIGNER_NETWORK.commit)
+      if (node.default_node_info?.network !== SIGNER_NETWORK.chainId || node.application_version?.app_name !== "dorad")
         throw Error("Testnet identity, version or freshness mismatch");
     });
     const pinnedState = this.status().then(async (h) => {
@@ -5496,7 +5504,12 @@ function assertPlanState(d, s) {
   }
   const p = s.policy;
   if (!p?.active_signing_key || p.active_signing_key.public_key !== d.signingPublicKey || uint64(p.active_signing_key.key_id).toString() !== d.keyId || uint64(p.policy.policy_version).toString() !== d.policyVersion || uint64(p.policy.pending_effective_height ?? "0") !== 0n) throw Error("PQC policy or signing key changed");
-  if (d.kind === "rotate") return;
+  if (d.kind === "rotate") {
+    const next = uint64(p.next_key_id, "next_key_id");
+    if (next <= uint64(p.active_signing_key.key_id) || next <= uint64(p.policy.recovery_key_id) || next.toString() !== d.newKeyId)
+      throw Error("Replacement key ID changed. Prepare the rotation again.");
+    return;
+  }
   if (["send", "delegate", "explorer"].includes(d.kind) ? !requiresPqc(s) : d.kind === "enable" ? p.policy.self_enforced !== false : p.policy.self_enforced !== true) throw Error("Protection state does not permit this operation");
   if (d.kind === "disable" && s.params.effective_enforcement_mode !== "ENFORCEMENT_MODE_OPTIONAL") throw Error("Network does not allow disabling protection");
 }
@@ -5726,9 +5739,6 @@ var ExplorerCoordinator = class {
     this.progress("pqc");
     const result = await this.signer.sign(intent);
     guard();
-    if (account.replacementPublicKey && account.replacementPublicKey === result.plan.signingPublicKey) {
-      account = { ...account, signingPublicKey: account.replacementPublicKey };
-    }
     const built = verifySignerResult(intent, account, result, ml_dsa65), d = result.plan;
     this.progress("verifying");
     assertPlanState(d, await this.chain.snapshot(intent.owner));
