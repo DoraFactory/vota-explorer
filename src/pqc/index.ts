@@ -43,10 +43,11 @@ export async function getPqc() {
   return loading;
 }
 export async function checkPqcSigner() {
+  const client = await getPqc();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      getPqc().then(client => client.signer.request('ping')),
+      client.signer.request('ping'),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('PQC Signer detection timed out. Try again.')), 8000); }),
     ]);
   } finally { if (timer !== undefined) clearTimeout(timer); }

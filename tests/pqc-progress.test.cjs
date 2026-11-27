@@ -17,7 +17,7 @@ function fixture(fail=false){
       async settle(owner,hash){settled.push([owner,hash]);}
     }})};
   vm.runInNewContext(code,ctx);ctx.exports.installPqc();
-  return {api:ctx.exports,host:ctx.window.doraPqcTransactions,states,settled,calls};
+  return {ctx,api:ctx.exports,host:ctx.window.doraPqcTransactions,states,settled,calls};
 }
 test('widget transactions keep all progress and results in the existing dialog',async()=>{
   const f=fixture(),updates=[];
@@ -62,6 +62,20 @@ test('extension detection only pings and preserves transaction state on success 
     assert.deepEqual(f.calls,['ping']);assert.equal(f.api.pqc.receipt,receipt);
     assert.equal(f.api.pqc.step,'pending');assert.equal(f.api.pqc.error,'previous');assert.equal(f.api.pqc.visible,false);assert.equal(f.api.pqc.busy,true);
   }
+});
+test('extension response timeout starts after the Explorer SDK has loaded',async()=>{
+  const f=fixture();
+  const loadSdk=f.ctx.loadSdk;
+  let finishLoad,timers=0;
+  f.ctx.loadSdk=()=>new Promise(resolve=>{finishLoad=()=>resolve(loadSdk());});
+  f.ctx.setTimeout=(callback,ms)=>{timers++;return setTimeout(callback,ms);};
+  const detection=f.api.checkPqcSigner();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(timers,0);
+  finishLoad();
+  await detection;
+  assert.equal(timers,1);
+  assert.deepEqual(f.calls,['ping']);
 });
 test('account connection success and rejection never open transaction progress or erase a receipt',async()=>{
   for(const fail of [false,true]){
