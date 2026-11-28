@@ -52,7 +52,8 @@ export async function checkPqcSigner() {
     ]);
   } finally { if (timer !== undefined) clearTimeout(timer); }
 }
-export async function connectPqc(owner: string, assertActive: () => void = () => {}) {
+export type ConnectionStage = 'keplr' | 'detect' | 'signer';
+export async function connectPqc(owner: string, assertActive: () => void = () => {}, onStage?: (stage: ConnectionStage) => void) {
   if (pqc.busy) throw Error('Another operation is in progress');
   const revision = pqc.revision;
   const guard = () => {
@@ -64,7 +65,10 @@ export async function connectPqc(owner: string, assertActive: () => void = () =>
   guard(); connecting = true; pqc.busy = true;
   try {
     const client = await getPqc(); guard();
-    const account = await client.connect(owner); guard();
+    const account = await client.connect(owner, (stage: ConnectionStage) => {
+      guard();
+      onStage?.(stage);
+    }); guard();
     return account;
   } finally { connecting = false; pqc.busy = false; }
 }

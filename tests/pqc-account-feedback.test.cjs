@@ -10,7 +10,7 @@ function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner
   const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(){},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
     useRoute:()=>({query:{rotateFor}}),useI18n:()=>({locale:{value:'en'}}),useWalletStore:()=>wallet,useBlockchain:()=>({chainName:'doravotatestnet'}),useTxDialog:()=>({}),
     pqc:{busy:false,revision:0,receipt:null},getPqc:()=>assert.fail('Unexpected account refresh'),runPqc:()=>assert.fail('No transaction UI for detection or connection'),
-    checkPqcSigner:()=>{calls.push('ping');return detect();},connectPqc:(owner,guard)=>{calls.push(['connect',owner]);return connect(owner,guard);}};
+    checkPqcSigner:()=>{calls.push('ping');return detect();},connectPqc:(owner,guard,onStage)=>{calls.push(['connect',owner]);return connect(owner,guard,onStage);}};
   vm.runInNewContext(code,context);return {page:context.exports.page,calls,wallet,unmount:()=>unmount()};
 }
 test('page detects the plugin without an account and exposes success or failure inline',async()=>{
@@ -45,4 +45,21 @@ test('rotation link never starts a transaction for a different selected wallet',
   assert.deepEqual(f.calls,[]);
   f.wallet.currentAddress='another-owner';
   assert.equal(f.page.wrongRotationOwner.value,false);
+});
+
+test('connect feedback follows the real approval stage and distinguishes cancellation from expiry',async()=>{
+  for (const [stage, reason, expected] of [
+    ['keplr', 'Request rejected', /No request was sent to PQC Signer/],
+    ['signer', 'Signer window closed', /cancelled in PQC Signer/],
+    ['signer', 'Signer request expired', /timed out/],
+    ['signer', 'Request closed or expired', /No connection result/],
+  ]) {
+    const f=fixture({connect:async (_owner,guard,onStage)=>{
+      guard(); onStage(stage);
+      if(stage==='signer') assert.match(f.page.connectionMessage.value,/Confirm the connection in PQC Signer/);
+      throw Error(reason);
+    }});
+    await f.page.connect();
+    assert.match(f.page.connectionMessage.value,expected);
+  }
 });

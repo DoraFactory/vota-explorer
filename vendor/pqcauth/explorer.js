@@ -5645,12 +5645,16 @@ var ExplorerCoordinator = class {
     assertWalletBinding(owner, k.pubKey);
     return { owner, walletPublicKey: b64(k.pubKey) };
   }
-  async connect(owner) {
+  async connect(owner, onStage = () => {
+  }) {
     const guard = this.capture(owner);
     this.progress("connect");
+    onStage("keplr");
     const identity = await this.identity(owner, guard);
+    onStage("detect");
     await this.signer.request("ping");
     guard();
+    onStage("signer");
     const account = await this.signer.connect(identity);
     guard();
     return account;
