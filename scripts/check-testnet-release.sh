@@ -13,7 +13,19 @@ get() {
     curl --fail --silent --show-error --max-time 30 "$@" "$public$path"
   fi
 }
-get "/release.json?revision=$commit" | jq -e --arg sha "$commit" '.commit == $sha' >/dev/null
+# The public alias can briefly serve its previous build after promotion succeeds.
+attempts=1
+[[ -n "$deployment" ]] || attempts=10
+for ((attempt=1; attempt<=attempts; attempt++)); do
+  if get "/release.json?revision=$commit&probe=$attempt" | jq -e --arg sha "$commit" '.commit == $sha' >/dev/null; then
+    break
+  fi
+  if ((attempt == attempts)); then
+    echo "Expected Explorer revision $commit is not visible after $attempt probe(s)." >&2
+    exit 1
+  fi
+  sleep 3
+done
 html=$(get /doravotatestnet/pqcauth)
 [[ "$html" == *'id="app"'* && "$html" == *'type="module"'* ]] || { echo 'Missing Explorer application HTML' >&2; exit 1; }
 ranking=$(get '/api/delegators?network=doravotatestnet&validator=doravaloper1q8sgeajxemz2rawe7rr6ln4lfvvxpqwn3prvcp')
