@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { useBlockchain } from '@/stores';
 import { numberWithCommas } from '@/libs/utils';
 import { Decimal } from '@cosmjs/math';
@@ -7,8 +7,12 @@ import type { Coin, Delegation } from '@/types';
 
 const props = defineProps<{ chain: string; validator: string }>();
 const blockchain = useBlockchain();
-const rows = ref<Delegation[]>([]);
-const nextKey = ref<string>();
+const displayPageSize = 10;
+const ranked = shallowRef<Delegation[]>([]);
+const visibleCount = ref(displayPageSize);
+const rows = computed(() => ranked.value.slice(0, visibleCount.value));
+let active = true;
+onUnmounted(() => { active = false; });
 const loading = ref(false);
 const failed = ref(false);
 
@@ -21,25 +25,41 @@ function displayBalance({ amount, denom }: Coin) {
   return `${numberWithCommas(value)} ${asset.symbol}`;
 }
 
-async function loadPage() {
+// The staking endpoint pages by address. Finish the scan before showing the top ten.
+async function loadRanking() {
   if (loading.value) return;
   loading.value = true;
   failed.value = false;
+  const client = blockchain.rpc;
+  const byAddress = new Map<string, Delegation>();
+  const cursors = new Set<string>();
+  let key: string | undefined;
   try {
-    const page = await blockchain.rpc.getStakingValidatorsDelegations(props.validator, {
-      limit: 10,
-      key: nextKey.value,
+    do {
+      const page = await client.getStakingValidatorsDelegations(props.validator, { limit: 1000, key });
+      if (!active) return;
+      for (const row of page.delegation_responses) {
+        byAddress.set(row.delegation.delegator_address, row);
+      }
+      key = page.pagination?.next_key || undefined;
+      if (key) {
+        if (cursors.has(key)) throw Error('Repeated delegation page');
+        cursors.add(key);
+      }
+    } while (key);
+    ranked.value = Array.from(byAddress.values()).sort((a, b) => {
+      const left = BigInt(a.balance.amount);
+      const right = BigInt(b.balance.amount);
+      if (left !== right) return left > right ? -1 : 1;
+      return a.delegation.delegator_address.localeCompare(b.delegation.delegator_address);
     });
-    const seen = new Set(rows.value.map(row => row.delegation.delegator_address));
-    rows.value.push(...page.delegation_responses.filter(row => !seen.has(row.delegation.delegator_address)));
-    nextKey.value = page.pagination?.next_key || undefined;
   } catch {
-    failed.value = true;
+    if (active) failed.value = true;
   } finally {
-    loading.value = false;
+    if (active) loading.value = false;
   }
 }
-onMounted(loadPage);
+onMounted(loadRanking);
 </script>
 
 <template>
@@ -49,7 +69,7 @@ onMounted(loadPage);
       <thead>
         <tr>
           <th scope="col">{{ $t('account.address') }}</th>
-          <th scope="col" class="text-right">{{ $t('staking.delegated_amount') }}</th>
+          <th scope="col" aria-sort="descending" class="text-right">{{ $t('staking.delegated_amount') }} <span aria-hidden="true">↓</span></th>
         </tr>
       </thead>
       <tbody>
@@ -68,8 +88,11 @@ onMounted(loadPage);
       <p v-else-if="failed" class="text-error">{{ $t('staking.delegators_error') }}</p>
       <p v-else-if="!rows.length">{{ $t('staking.no_delegators') }}</p>
     </div>
-    <button v-if="failed || nextKey" type="button" class="btn btn-outline btn-sm mt-3" :disabled="loading" @click="loadPage">
-      {{ failed ? $t('staking.retry') : $t('index.more') }}
+    <button v-if="failed" type="button" class="btn btn-outline btn-sm mt-3" @click="loadRanking">
+      {{ $t('staking.retry') }}
+    </button>
+    <button v-else-if="visibleCount < ranked.length" type="button" class="btn btn-outline btn-sm mt-3" @click="visibleCount += displayPageSize">
+      {{ $t('index.more') }}
     </button>
   </section>
 </template>
