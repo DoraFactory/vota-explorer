@@ -1,3 +1,4 @@
+import { readAccountPages } from './accountPages';
 import { fetchData } from "@/libs";
 import { DEFAULT } from "@/libs";
 import {
@@ -77,7 +78,7 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
     return this.request(this.registry.bank_params, {});
   }
   async getBankBalances(address: string) {
-    return this.request(this.registry.bank_balances_address, { address });
+    return readAccountPages('balances', query => this.request(this.registry.bank_balances_address, { address }, query));
   }
   async getBankDenomMetadata() {
     return this.request(this.registry.bank_denoms_metadata, {});
@@ -186,7 +187,7 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
   }
   // staking
   async getStakingDelegations(delegator_addr: string) {
-    return this.request(this.registry.staking_deletations, { delegator_addr });
+    return readAccountPages('delegation_responses', query => this.request(this.registry.staking_deletations, { delegator_addr }, query));
   }
   async getStakingDelegatorRedelegations(delegator_addr: string) {
     return this.request(this.registry.staking_delegator_redelegations, {
@@ -194,9 +195,8 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
     });
   }
   async getStakingDelegatorUnbonding(delegator_addr: string) {
-    return this.request(this.registry.staking_delegator_unbonding_delegations, {
-      delegator_addr,
-    });
+    return readAccountPages('unbonding_responses', query =>
+      this.request(this.registry.staking_delegator_unbonding_delegations, { delegator_addr }, query));
   }
   async getStakingDelegatorValidators(delegator_addr: string) {
     return this.request(this.registry.staking_delegator_validators, {

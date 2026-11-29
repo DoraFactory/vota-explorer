@@ -66,7 +66,7 @@ Object.values(conf.value).forEach((imported) => {
         loading.value += 1
         const client = CosmosRestClient.newDefault(x.endpoint);
         client.getBankBalances(x.address).then((res) => {
-          const bal = res.balances.filter((x) => x.denom.length < 10);
+          const bal = res.balances;
           if (bal) balances.value[x.address || ""] = bal;
           bal.forEach((b) => {
             tokenMeta.value[b.denom] = x;
@@ -118,7 +118,7 @@ const tokenValues = computed(() => {
   Object.keys(tokenQty.value).forEach(k => {
     const x = tokenQty.value[k]
     const marketData = prices.value.find((p: any) => p.id === x.coinId)
-    values[k] = marketData? x.qty * marketData.current_price : 0
+    if (marketData?.current_price != null) values[k] = x.qty * marketData.current_price
   })
   return values;
 });
@@ -127,6 +127,7 @@ const totalValue = computed(() => {
   return Object.values(tokenValues.value).reduce((a, s) => a + s, 0);
 });
 
+const unpriced = computed(() => Object.keys(tokenQty.value).filter(denom => !(denom in tokenValues.value)));
 const tokenList = computed(() => {
   const list = [] as {
     denom: string;
@@ -149,11 +150,12 @@ const tokenList = computed(() => {
 
 function loadPrice() {
   localStorage.setItem('currency', currency.value)
-  const ids = Object.values(tokenQty.value).map(x => x.coinId).join(',')
+  const ids = [...new Set(Object.values(tokenQty.value).map(x => x.coinId).filter(Boolean))].join(',')
+  if (!ids) { prices.value = []; return; }
   get(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=${currency.value}&ids=${ids}&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=14d&locale=en`)
     .then(res => {
-      prices.value = res
-    })
+      prices.value = Array.isArray(res) ? res : [];
+    }).catch(() => { prices.value = []; })
 }
 const totalChangeIn24 = computed(() => {
   return Object.values(tokenQty.value).map(x => {
@@ -237,8 +239,8 @@ const currencySign = computed(() => {
       </div>
       <div class="text-right">
         <div>Total Value</div>
-        <div class="text-success font-bold">{{ currencySign }} {{ format.formatNumber(totalValue, '0,0.[00]') }}</div>
-        <div class="text-xs" :class="{ 'text-success': totalChangeIn24 > 0, 'text-error': totalChangeIn24 < 0 }">
+        <div class="text-success font-bold">{{ unpriced.length ? '—' : currencySign + ' ' + format.formatNumber(totalValue, '0,0.[00]') }}</div>
+        <div v-if="!unpriced.length" class="text-xs" :class="{ 'text-success': totalChangeIn24 > 0, 'text-error': totalChangeIn24 < 0 }">
           {{ format.formatNumber(totalChangeIn24, '+0,0.[00]') }}
         </div>
       </div>
@@ -279,11 +281,14 @@ const currencySign = computed(() => {
               <td class="text-right">{{ currencySign }}{{ format.formatNumber(x.value, '0,0.[00]') }}</td>
               <td class="text-right">{{ format.percent(x.percentage) }}</td>
             </tr>
+            <tr v-for="denom in unpriced" :key="denom">
+              <td class="break-all">{{ format.tokenDisplayDenom(denom) || denom }}</td><td class="text-right">—</td><td class="text-right">—</td>
+            </tr>
           </tbody>
         </table>
 
       </div>
-      <div class="p-4 text-center" v-if="tokenList.length === 0">
+      <div class="p-4 text-center" v-if="!tokenList.length && !unpriced.length">
         No Data
       </div>
     </div>

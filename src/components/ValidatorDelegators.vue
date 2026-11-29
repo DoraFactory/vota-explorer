@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { useBlockchain } from '@/stores';
-import { numberWithCommas } from '@/libs/utils';
-import { Decimal } from '@cosmjs/math';
+import { displayCoin } from '@/libs/coinDisplay';
 import type { Coin, Delegation } from '@/types';
 
 const props = defineProps<{ chain: string; validator: string }>();
@@ -27,10 +26,7 @@ const failed = ref(false);
 function displayBalance({ amount, denom }: Coin) {
   const asset = blockchain.current?.assets.find(asset => asset.base === denom);
   const unit = asset?.denom_units.find(unit => unit.denom.toLowerCase() === asset.display.toLowerCase());
-  // Show sub-millionth balances in base units so they stay legible.
-  if (!asset || !unit || amount.length <= unit.exponent - 6) return `${numberWithCommas(amount)} ${denom}`;
-  const value = Decimal.fromAtomics(amount, unit.exponent).toString();
-  return `${numberWithCommas(value)} ${asset.symbol}`;
+  return displayCoin(amount, denom, asset?.symbol || denom, unit?.exponent || 0);
 }
 
 // The staking endpoint pages by address. Finish the scan before showing the top ten.

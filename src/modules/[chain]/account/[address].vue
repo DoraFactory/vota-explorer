@@ -8,8 +8,9 @@ import {
 import TransactionHistory from '@/components/TransactionHistory.vue';
 import DynamicComponent from '@/components/dynamic/DynamicComponent.vue';
 import DonutChart from '@/components/charts/DonutChart.vue';
-import { computed, ref } from '@vue/reactivity';
-import { onMounted } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
+import AccountQueryNotice from '@/components/AccountQueryNotice.vue';
+import { HttpError } from '@/libs/http';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
 import 'vue-json-pretty/lib/styles.css';
@@ -29,20 +30,70 @@ const blockchain = useBlockchain();
 const stakingStore = useStakingStore();
 const dialog = useTxDialog();
 const format = useFormatter();
-const account = ref({} as AuthAccount);
+type QueryState = 'loading' | 'ready' | 'error';
+
+function accountQuery<T>(initial: T, read: () => Promise<T>) {
+  const data = shallowRef<T>(initial);
+  const state = ref<QueryState>('loading');
+  let revision = 0;
+  async function load() {
+    const current = ++revision;
+    state.value = 'loading';
+    try {
+      const result = await read();
+      if (current !== revision) return;
+      data.value = result;
+      state.value = 'ready';
+    } catch {
+      if (current === revision) state.value = 'error';
+    }
+  }
+  return { data, state, load };
+}
+
+const { data: account, state: accountState, load: loadInfo } = accountQuery<AuthAccount | null>(null, async () => {
+  try {
+    const result = await blockchain.rpc.getAuthAccount(props.address);
+    if (!result.account) throw new Error('Missing account data');
+    return result.account;
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
+  }
+});
+const { data: balances, state: balanceState, load: loadBalances } = accountQuery<Coin[]>([], async () =>
+  (await blockchain.rpc.getBankBalances(props.address)).balances);
+const { data: delegations, state: delegationState, load: loadDelegations } = accountQuery<Delegation[]>([], async () =>
+  (await blockchain.rpc.getStakingDelegations(props.address)).delegation_responses);
+const { data: unbonding, state: unbondingState, load: loadUnbonding } = accountQuery<UnbondingResponses[]>([], async () =>
+  (await blockchain.rpc.getStakingDelegatorUnbonding(props.address)).unbonding_responses);
+const { data: rewards, state: rewardState, load: loadRewards } = accountQuery<DelegatorRewards>({ rewards: [], total: [] }, async () => {
+  const result = await blockchain.rpc.getDistributionDelegatorRewards(props.address);
+  if (!Array.isArray(result?.rewards) || !Array.isArray(result.total)) throw new Error('Missing rewards data');
+  return result;
+});
+const assetQueries = [
+  { state: balanceState, load: loadBalances }, { state: delegationState, load: loadDelegations },
+  { state: unbondingState, load: loadUnbonding }, { state: rewardState, load: loadRewards },
+];
+const assetState = computed(() => {
+  if (assetQueries.some(query => query.state.value === 'error')) return 'error';
+  return assetQueries.some(query => query.state.value === 'loading') ? 'loading' : 'ready';
+});
+function retryAssets() {
+  assetQueries.filter(query => query.state.value === 'error').forEach(query => query.load());
+}
 const historyRevision = ref(0);
-const delegations = ref([] as Delegation[]);
-const rewards = ref({} as DelegatorRewards);
-const balances = ref([] as Coin[]);
-const unbonding = ref([] as UnbondingResponses[]);
 const bondDenom = computed(() => stakingStore.params.bond_denom || blockchain.current?.assets[0]?.base || '');
 const bondSymbol = computed(() => blockchain.current?.assets.find(a => a.base === bondDenom.value)?.symbol || bondDenom.value);
 const unbondingTotal = computed(() => unbonding.value.reduce((total, record) =>
   record.entries.reduce((sum, entry) => sum + BigInt(entry.balance), total), BigInt(0)).toString());
 
-onMounted(() => {
-  loadAccount(props.address);
-});
+function loadAccount() {
+  loadInfo();
+  assetQueries.forEach(query => query.load());
+}
+watch(() => [props.address, blockchain.endpoint.address], loadAccount, { immediate: true });
 const totalAmountByCategory = computed(() => {
   function nativeAmount(coins: Coin[]) {
     return coins.reduce((sum, coin) => coin.denom === bondDenom.value ? sum + Number(coin.amount) : sum, 0);
@@ -67,38 +118,17 @@ const totalValue = computed(() => {
     ...(rewards.value.total || []), unbondingCoin.value].filter(coin => Number(coin.amount) > 0);
   if (!coins.length || coins.some(coin => !format.price(coin.denom))) return '—';
   const value = coins.reduce((sum, coin) => sum + format.tokenValueNumber(coin), 0);
+  if (value > 0 && value < 0.01) return '<$0.01';
   return '$' + value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 });
 
-function dollarValue(coin: Coin) {
-  return format.price(coin.denom) ? '$' + format.tokenValue(coin) : '—';
-}
-
-function loadAccount(address: string) {
-  blockchain.rpc.getAuthAccount(address).then((x) => {
-    account.value = x.account;
-  });
-  blockchain.rpc.getDistributionDelegatorRewards(address).then((x) => {
-    rewards.value = x;
-  });
-  blockchain.rpc.getStakingDelegations(address).then((x) => {
-    delegations.value = x.delegation_responses;
-  });
-  blockchain.rpc.getBankBalances(address).then((x) => {
-    balances.value = x.balances;
-  });
-  blockchain.rpc.getStakingDelegatorUnbonding(address).then((x) => {
-    unbonding.value = x.unbonding_responses;
-  });
-}
-
 function updateEvent() {
   historyRevision.value++;
-  loadAccount(props.address);
+  loadAccount();
 }
 </script>
 <template>
-  <div v-if="account">
+  <div>
     <!-- address -->
     <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
       <div class="flex items-center">
@@ -153,7 +183,8 @@ function updateEvent() {
             >
           </div>
       </div>
-      <div class="grid md:!grid-cols-3">
+      <AccountQueryNotice :state="assetState" :subject="$t('account.assets')" @retry="retryAssets" />
+      <div v-if="assetState === 'ready'" class="grid md:!grid-cols-3">
         <div class="md:!col-span-1">
           <h3 class="text-sm font-semibold">{{ $t('explorer.asset_breakdown', { symbol: bondSymbol }) }}</h3>
           <DonutChart :series="totalAmountByCategory" :labels="labels" />
@@ -189,7 +220,7 @@ function updateEvent() {
                 <span
                   class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary dark:invert text-sm"
                 ></span>
-                {{ dollarValue(balanceItem) }}
+                {{ format.dollarValue(balanceItem) }}
               </div>
             </div>
             <!--delegations  -->
@@ -225,7 +256,7 @@ function updateEvent() {
                 <span
                   class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary dark:invert text-sm"
                 ></span>
-                {{ dollarValue(delegationItem.balance) }}
+                {{ format.dollarValue(delegationItem.balance) }}
               </div>
             </div>
             <!-- rewards.total -->
@@ -257,7 +288,7 @@ function updateEvent() {
               >
                 <span
                   class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary  dark:invert text-sm"
-                ></span>{{ dollarValue(rewardItem) }}
+                ></span>{{ format.dollarValue(rewardItem) }}
                 
               </div>
             </div>
@@ -292,7 +323,7 @@ function updateEvent() {
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
               >
                 <span class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary dark:invert"></span>
-                {{ dollarValue(unbondingCoin) }}
+                {{ format.dollarValue(unbondingCoin) }}
               </div>
             </div>
           </div>
@@ -322,7 +353,8 @@ function updateEvent() {
           >
         </div>
       </div>
-      <div class="overflow-x-auto">
+      <AccountQueryNotice :state="delegationState" :subject="$t('account.delegations')" @retry="loadDelegations" />
+      <div v-if="delegationState === 'ready'" class="overflow-x-auto">
         <table class="table w-full text-sm table-zebra">
           <thead>
             <tr>
@@ -348,7 +380,7 @@ function updateEvent() {
               </td>
               <td class="py-3">
                 {{
-                  format.formatTokens(
+                  rewardState !== 'ready' ? '—' : format.formatTokens(
                     rewards?.rewards?.find(
                       (x) =>
                         x.validator_address === v.delegation.validator_address
@@ -411,10 +443,11 @@ function updateEvent() {
     <!-- Unbonding Delegations -->
     <div
       class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow"
-      v-if="unbonding && unbonding.length > 0"
+      v-if="unbondingState !== 'ready' || unbonding.length"
     >
       <h2 class="card-title mb-4">{{ $t('account.unbonding_delegations') }}</h2>
-      <div class="overflow-x-auto">
+      <AccountQueryNotice :state="unbondingState" :subject="$t('account.unbonding_delegations')" @retry="loadUnbonding" />
+      <div v-if="unbondingState === 'ready'" class="overflow-x-auto">
         <table class="table text-sm w-full">
           <thead>
             <tr>
@@ -475,8 +508,11 @@ function updateEvent() {
     <!-- Account -->
     <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
       <h2 class="card-title mb-4">{{ $t('account.acc') }}</h2>
-      <DynamicComponent :value="account" />
+      <AccountQueryNotice :state="accountState" :subject="$t('account.acc')" @retry="loadInfo" />
+      <template v-if="accountState === 'ready'">
+        <DynamicComponent v-if="account" :value="account" />
+        <p v-else>{{ $t('account.error') }}</p>
+      </template>
     </div>
   </div>
-  <div v-else class="text-no text-sm">{{ $t('account.error') }}</div>
 </template>

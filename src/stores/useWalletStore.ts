@@ -11,10 +11,13 @@ import type {
 import { useStakingStore } from './useStakingStore';
 import router from '@/router'
 
+let assetRevision = 0;
+
 export const useWalletStore = defineStore('walletStore', {
   state: () => {
     return {
       balances: [] as Coin[],
+      assetState: 'loading' as 'loading' | 'ready' | 'error',
       balanceOwner: '',
       balanceEndpoint: '',
       delegations: [] as Delegation[],
@@ -43,15 +46,12 @@ export const useWalletStore = defineStore('walletStore', {
         ) || { amount: '0', denom: stakingStore.params.bond_denom }
       );
     },
-    stakingAmount() {
+    stakingAmount(): Coin {
       const stakingStore = useStakingStore();
-      let amt = 0;
-      let denom = stakingStore.params.bond_denom;
-      this.delegations.forEach((i) => {
-        amt += Number(i.balance.amount);
-        denom = i.balance.denom;
-      });
-      return { amount: String(amt), denom };
+      const denom = stakingStore.params.bond_denom || this.delegations[0]?.balance.denom;
+      const amount = this.delegations.reduce((sum, row) =>
+        row.balance.denom === denom ? sum + BigInt(row.balance.amount) : sum, BigInt(0));
+      return { amount: amount.toString(), denom };
     },
     rewardAmount() {
       const stakingStore = useStakingStore();
@@ -61,16 +61,10 @@ export const useWalletStore = defineStore('walletStore', {
       );
       return reward || { amount: '0', denom: stakingStore.params.bond_denom };
     },
-    unbondingAmount() {
-      let amt = 0;
-      this.unbonding.forEach((i) => {
-        i.entries.forEach((e) => {
-          amt += Number(e.balance);
-        });
-      });
-
-      const stakingStore = useStakingStore();
-      return { amount: String(amt), denom: stakingStore.params.bond_denom };
+    unbondingAmount(): Coin {
+      const amount = this.unbonding.reduce((sum, row) =>
+        row.entries.reduce((total, entry) => total + BigInt(entry.balance), sum), BigInt(0));
+      return { amount: amount.toString(), denom: useStakingStore().params.bond_denom };
     },
     currentAddress() {
       if (!this.connectedWallet?.cosmosAddress) return '';
@@ -89,29 +83,37 @@ export const useWalletStore = defineStore('walletStore', {
   actions: {
 
     async loadMyAsset() {
-      if (!this.currentAddress) return;
-      const owner = this.currentAddress, endpoint = this.blockchain.endpoint?.address;
-      this.blockchain.rpc.getBankBalances(owner).then((x) => {
-        if (this.currentAddress !== owner || this.blockchain.endpoint?.address !== endpoint) return;
-        this.balances = x.balances;
+      const revision = ++assetRevision;
+      const owner = this.currentAddress;
+      const endpoint = this.blockchain.endpoint?.address;
+      this.assetState = 'loading';
+      if (!owner || this.balanceOwner !== owner || this.balanceEndpoint !== endpoint) {
+        this.balances = [];
+        this.balanceOwner = '';
+        this.balanceEndpoint = '';
+        this.delegations = [];
+        this.unbonding = [];
+        this.rewards = { total: [], rewards: [] };
+      }
+      if (!owner || !endpoint) return;
+      const client = this.blockchain.rpc;
+      const current = () => assetRevision === revision && this.currentAddress === owner && this.blockchain.endpoint?.address === endpoint;
+      try {
+        const [bank, staking, unbond, distribution] = await Promise.all([
+          client.getBankBalances(owner), client.getStakingDelegations(owner),
+          client.getStakingDelegatorUnbonding(owner), client.getDistributionDelegatorRewards(owner),
+        ]);
+        if (!current()) return;
+        this.balances = bank.balances;
+        this.delegations = staking.delegation_responses;
+        this.unbonding = unbond.unbonding_responses;
+        this.rewards = distribution;
         this.balanceOwner = owner;
         this.balanceEndpoint = endpoint;
-      });
-      this.blockchain.rpc
-        .getStakingDelegations(this.currentAddress)
-        .then((x) => {
-          this.delegations = x.delegation_responses;
-        });
-      this.blockchain.rpc
-        .getStakingDelegatorUnbonding(this.currentAddress)
-        .then((x) => {
-          this.unbonding = x.unbonding_responses;
-        });
-      this.blockchain.rpc
-        .getDistributionDelegatorRewards(this.currentAddress)
-        .then((x) => {
-          this.rewards = x;
-        });
+        this.assetState = 'ready';
+      } catch {
+        if (current()) this.assetState = 'error';
+      }
     },
     myBalance() {
       return this.blockchain.rpc.getBankBalances(this.currentAddress);
@@ -125,6 +127,7 @@ export const useWalletStore = defineStore('walletStore', {
       );
     },
     disconnect() {
+      assetRevision++;
       const chainStore = useBlockchain();
       const key = chainStore.defaultHDPath;
       localStorage.removeItem(key);

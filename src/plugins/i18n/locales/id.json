@@ -1,5 +1,9 @@
 {
   "explorer": {
+    "yes": "Ya",
+    "no": "Tidak",
+    "query_loading": "Memuat {section}…",
+    "query_error": "Gagal memuat {section}.",
     "invalid_search": "Masukkan tinggi blok, hash transaksi heksadesimal 64 karakter, atau alamat yang valid untuk jaringan ini.",
     "tx_loading": "Memuat transaksi…",
     "tx_missing": "Transaksi tidak ditemukan di {network}. Periksa hash dan jaringan.",

@@ -269,13 +269,13 @@ const tipMsg = computed(() => {
                 <Icon icon="mdi-shield-account-outline" class="text-xl mr-1" />
                 <span class="font-bold mr-2">{{ $t('staking.status') }}: </span
                 ><span>
-                  {{ String(v.status).replace('BOND_STATUS_', '') }}
+                  {{ v.status?.replace('BOND_STATUS_', '') || '—' }}
                 </span>
               </div>
               <div class="flex items-center">
                 <Icon icon="mdi-shield-alert-outline" class="text-xl mr-1" />
                 <span class="font-bold mr-2">{{ $t('staking.jailed') }}: </span>
-                <span> {{ v.jailed || '-' }} </span>
+                <span> {{ typeof v.jailed === 'boolean' ? $t(v.jailed ? 'explorer.yes' : 'explorer.no') : '—' }} </span>
               </div>
             </div>
           </div>

@@ -34,7 +34,7 @@ const slashing =ref({} as SlashingParam);
 const signingInfo = ref({} as Record<string, SigningInfo>);
 const delegatedValidators = computed(() => {
     return new Set(
-        walletStore.delegations.map((item) => item.delegation.validator_address)
+        (walletStore.assetState === 'ready' ? walletStore.delegations : []).map((item) => item.delegation.validator_address)
     );
 });
 
@@ -51,20 +51,9 @@ onMounted(() => {
       signingInfo.value[valconsToBase64(i.address)] = i;
     });
   });
-    if (walletStore.currentAddress) {
-        walletStore.loadMyAsset();
-    }
 });
 
-watch(
-    () => walletStore.currentAddress,
-    (address) => {
-        if (address) {
-            walletStore.loadMyAsset();
-        }
-    },
-    { immediate: false }
-);
+watch(() => [walletStore.currentAddress, chainStore.endpoint.address], () => walletStore.loadMyAsset(), { immediate: true });
 
 async function fetchChange() {
     let page = 0;

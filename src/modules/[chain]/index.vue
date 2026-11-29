@@ -11,11 +11,12 @@ import {
   useStakingStore,
   useParamStore,
 } from '@/stores';
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useIndexModule, colorMap } from './indexStore';
 import { computed } from '@vue/reactivity';
 
 import CardStatisticsVertical from '@/components/CardStatisticsVertical.vue';
+import AccountQueryNotice from '@/components/AccountQueryNotice.vue';
 import ProposalListItem from '@/components/ProposalListItem.vue';
 import ArrayObjectElement from '@/components/dynamic/ArrayObjectElement.vue'
 
@@ -34,11 +35,11 @@ const coinInfo = computed(() => {
 
 onMounted(() => {
   store.loadDashboard();
-  walletStore.loadMyAsset();
   paramStore.handleAbciInfo()
   // if(!(coinInfo.value && coinInfo.value.name)) {
   // }
 });
+watch(() => [walletStore.currentAddress, blockchain.endpoint.address], () => walletStore.loadMyAsset(), { immediate: true });
 const ticker = computed(() => store.coinInfo.tickers[store.tickerIndex]);
 
 const currName = ref("")
@@ -46,7 +47,6 @@ blockchain.$subscribe((m, s) => {
   if (s.chainName !== currName.value) {
     currName.value = s.chainName
     store.loadDashboard();
-    walletStore.loadMyAsset();
     paramStore.handleAbciInfo()
   }
 });
@@ -276,14 +276,15 @@ const amount = computed({
           class="float-right text-sm cursor-pointert link link-primary no-underline font-medium"
           :to="`/${chain}/account/${walletStore.currentAddress}`">{{ $t('index.more') }}</RouterLink>
       </div>
-      <div class="grid grid-cols-1 md:!grid-cols-4 auto-cols-auto gap-4 px-4 pb-6">
+      <AccountQueryNotice v-if="walletStore.currentAddress" class="px-4" :state="walletStore.assetState" :subject="$t('account.assets')" @retry="walletStore.loadMyAsset()" />
+      <div v-if="walletStore.currentAddress && walletStore.assetState === 'ready'" class="grid grid-cols-1 md:!grid-cols-4 auto-cols-auto gap-4 px-4 pb-6">
         <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
           <div class="text-sm mb-1">{{ $t('account.balance') }}</div>
           <div class="text-lg font-semibold text-main">
             {{ format.formatToken(walletStore.balanceOfStakingToken) }}
           </div>
           <div class="text-sm" :class="color">
-            ${{ format.tokenValue(walletStore.balanceOfStakingToken) }}
+            {{ format.dollarValue(walletStore.balanceOfStakingToken) }}
           </div>
         </div>
         <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
@@ -292,7 +293,7 @@ const amount = computed({
             {{ format.formatToken(walletStore.stakingAmount) }}
           </div>
           <div class="text-sm" :class="color">
-            ${{ format.tokenValue(walletStore.stakingAmount) }}
+            {{ format.dollarValue(walletStore.stakingAmount) }}
           </div>
         </div>
         <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
@@ -301,7 +302,7 @@ const amount = computed({
             {{ format.formatToken(walletStore.rewardAmount) }}
           </div>
           <div class="text-sm" :class="color">
-            ${{ format.tokenValue(walletStore.rewardAmount) }}
+            {{ format.dollarValue(walletStore.rewardAmount) }}
           </div>
         </div>
         <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
@@ -310,12 +311,12 @@ const amount = computed({
             {{ format.formatToken(walletStore.unbondingAmount) }}
           </div>
           <div class="text-sm" :class="color">
-            ${{ format.tokenValue(walletStore.unbondingAmount) }}
+            {{ format.dollarValue(walletStore.unbondingAmount) }}
           </div>
         </div>
       </div>
 
-      <div v-if="walletStore.delegations.length > 0" class="px-4 pb-4 overflow-auto">
+      <div v-if="walletStore.assetState === 'ready' && walletStore.delegations.length > 0" class="px-4 pb-4 overflow-auto">
         <table class="table table-compact w-full table-zebra">
           <thead>
             <tr>

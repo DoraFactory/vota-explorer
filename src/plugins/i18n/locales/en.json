@@ -1,5 +1,9 @@
 {
   "explorer": {
+    "yes": "Yes",
+    "no": "No",
+    "query_loading": "Loading {section}…",
+    "query_error": "Could not load {section}.",
     "invalid_search": "Enter a block height, a 64-character hexadecimal transaction hash, or a valid address for this network.",
     "tx_loading": "Loading transactions…",
     "tx_missing": "Transaction not found on {network}. Check the hash and network.",

@@ -66,7 +66,7 @@ const accounts = computed(() => {
       let delegation = {} as CoinWithPrice
       if (d && d.length > 0) {
         d.forEach((b) => {
-          delegation.amount = (Number(b.balance.amount) + Number(delegation.amount || 0)).toFixed()
+          delegation.amount = (BigInt(b.balance.amount) + BigInt(delegation.amount || '0')).toString()
           delegation.denom = b.balance.denom;
         });
         delegation.value = format.tokenValueNumber(delegation)
@@ -219,7 +219,7 @@ async function addAddress(acc: AccountEntry) {
 async function loadBalances(endpoint: string, address: string) {
   const client = CosmosRestClient.newDefault(endpoint);
   await client.getBankBalances(address).then((res) => {
-    balances.value[address] = res.balances.filter((x) => x.denom.length < 10);
+    balances.value[address] = res.balances;
   });
   await client.getStakingDelegations(address).then((res) => {
     delegations.value[address] = res.delegation_responses;
