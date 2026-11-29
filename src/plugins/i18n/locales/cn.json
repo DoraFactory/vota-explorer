@@ -1,4 +1,13 @@
 {
+  "explorer": {
+    "invalid_search": "请输入区块高度、64 位十六进制交易哈希，或当前网络的有效地址。",
+    "tx_loading": "正在加载交易…",
+    "tx_missing": "在 {network} 上未找到这笔交易，请核对哈希和网络。",
+    "tx_error": "暂时无法从 {network} 加载交易，请重试。",
+    "history_error": "暂时无法加载交易记录，请重试。",
+    "staking_activity": "质押活动",
+    "asset_breakdown": "{symbol} 资产占比"
+  },
   "module": {
     "dashboard": "面板首页",
     "blocks": "区块和交易",

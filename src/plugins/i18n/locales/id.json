@@ -1,4 +1,13 @@
 {
+  "explorer": {
+    "invalid_search": "Masukkan tinggi blok, hash transaksi heksadesimal 64 karakter, atau alamat yang valid untuk jaringan ini.",
+    "tx_loading": "Memuat transaksi…",
+    "tx_missing": "Transaksi tidak ditemukan di {network}. Periksa hash dan jaringan.",
+    "tx_error": "Transaksi dari {network} gagal dimuat. Coba lagi.",
+    "history_error": "Riwayat transaksi gagal dimuat. Coba lagi.",
+    "staking_activity": "Aktivitas staking",
+    "asset_breakdown": "Alokasi {symbol}"
+  },
     "module": {
     "pqcauth": "PQCAuth",
       "dashboard": "Dasbor",

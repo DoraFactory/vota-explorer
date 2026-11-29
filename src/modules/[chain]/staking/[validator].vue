@@ -9,6 +9,7 @@ import {
 } from '@/stores';
 import { onMounted, computed, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
+import TransactionHistory from '@/components/TransactionHistory.vue';
 import ValidatorDelegators from '@/components/ValidatorDelegators.vue';
 import CommissionRate from '@/components/ValidatorCommissionRate.vue';
 import {
@@ -17,7 +18,7 @@ import {
   pubKeyToValcons,
   valoperToPrefix,
 } from '@/libs';
-import type { Coin, Delegation, PaginatedTxs, Validator } from '@/types';
+import type { Coin, Delegation, Validator } from '@/types';
 
 const props = defineProps(['validator', 'chain']);
 
@@ -55,12 +56,6 @@ staking
       selfBonded.value = x.delegation_response;
     }
   });
-
-const txs = ref({} as PaginatedTxs);
-
-blockchain.rpc.getTxsBySender(addresses.value.account).then((x) => {
-  txs.value = x;
-});
 
 const apr = computed(() => {
   const rate = v.value.commission?.commission_rates.rate || 0;
@@ -507,49 +502,7 @@ const tipMsg = computed(() => {
       :chain="props.chain"
       :validator="props.validator"
     />
-    <div class="mt-5 bg-base-100 shadow rounded p-4">
-      <div class="text-lg mb-4 font-semibold">{{ $t('account.transactions') }}</div>
-      <div class="rounded overflow-auto">
-        <table class="table validatore-table w-full">
-          <thead>
-            <th class="text-left pl-4" style="position: relative; z-index: 2">
-              {{ $t('account.height') }}
-            </th>
-            <th class="text-left pl-4">{{ $t('account.hash') }}</th>
-            <th class="text-left pl-4" width="40%">{{ $t('account.messages') }}</th>
-            <th class="text-left pl-4">{{ $t('account.time') }}</th>
-          </thead>
-          <tbody>
-            <tr v-for="(item, i) in txs.tx_responses">
-              <td class="text-sm text-primary">
-                <RouterLink :to="`/${props.chain}/block/${item.height}`">{{
-                  item.height
-                }}</RouterLink>
-              </td>
-              <td class="truncate text-primary" style="max-width: 200px">
-                <RouterLink :to="`/${props.chain}/tx/${item.txhash}`">
-                  {{ item.txhash }}
-                </RouterLink>
-              </td>
-              <td>
-                <div class="flex items-center">
-                  <span class="mr-2">{{
-                    format.messages(item.tx.body.messages)
-                  }}</span>
-                  <Icon
-                    v-if="item.code === 0"
-                    icon="mdi-check"
-                    class="text-yes"
-                  />
-                  <Icon v-else icon="mdi-multiply" class="text-no" />
-                </div>
-              </td>
-              <td width="150">{{ format.toDay(item.timestamp, 'from') }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <TransactionHistory :key="blockchain.endpoint.address" kind="validator" :chain="props.chain" :address="validator" />
     <div class="toast" v-show="showCopyToast === 1">
       <div class="alert alert-success">
         <div class="text-xs md:!text-sm">

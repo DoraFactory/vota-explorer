@@ -5,16 +5,17 @@ import {
   useStakingStore,
   useTxDialog,
 } from '@/stores';
+import TransactionHistory from '@/components/TransactionHistory.vue';
 import DynamicComponent from '@/components/dynamic/DynamicComponent.vue';
 import DonutChart from '@/components/charts/DonutChart.vue';
 import { computed, ref } from '@vue/reactivity';
 import { onMounted } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
 import 'vue-json-pretty/lib/styles.css';
 import type {
   AuthAccount,
   Delegation,
-  TxResponse,
   DelegatorRewards,
   UnbondingResponses,
 } from '@/types';
@@ -23,75 +24,59 @@ import Countdown from '@/components/Countdown.vue';
 
 const props = defineProps(['address', 'chain']);
 
+const { t } = useI18n();
 const blockchain = useBlockchain();
 const stakingStore = useStakingStore();
 const dialog = useTxDialog();
 const format = useFormatter();
 const account = ref({} as AuthAccount);
-const txs = ref({} as TxResponse[]);
+const historyRevision = ref(0);
 const delegations = ref([] as Delegation[]);
 const rewards = ref({} as DelegatorRewards);
 const balances = ref([] as Coin[]);
 const unbonding = ref([] as UnbondingResponses[]);
-const unbondingTotal = ref(0);
-const chart = {};
+const bondDenom = computed(() => stakingStore.params.bond_denom || blockchain.current?.assets[0]?.base || '');
+const bondSymbol = computed(() => blockchain.current?.assets.find(a => a.base === bondDenom.value)?.symbol || bondDenom.value);
+const unbondingTotal = computed(() => unbonding.value.reduce((total, record) =>
+  record.entries.reduce((sum, entry) => sum + BigInt(entry.balance), total), BigInt(0)).toString());
+
 onMounted(() => {
   loadAccount(props.address);
 });
 const totalAmountByCategory = computed(() => {
-  let sumDel = 0;
-  delegations.value?.forEach((x) => {
-    sumDel += Number(x.balance.amount);
-  });
-  let sumRew = 0;
-  rewards.value?.total?.forEach((x) => {
-    sumRew += Number(x.amount);
-  });
-  let sumBal = 0;
-  balances.value?.forEach((x) => {
-    sumBal += Number(x.amount);
-  });
-  let sumUn = 0;
-  unbonding.value?.forEach((x) => {
-    x.entries?.forEach((y) => {
-      sumUn += Number(y.balance);
-    });
-  });
-  return [sumBal, sumDel, sumRew, sumUn];
+  function nativeAmount(coins: Coin[]) {
+    return coins.reduce((sum, coin) => coin.denom === bondDenom.value ? sum + Number(coin.amount) : sum, 0);
+  }
+  return [
+    nativeAmount(balances.value),
+    nativeAmount(delegations.value.map(row => row.balance)),
+    nativeAmount(rewards.value.total || []),
+    Number(unbondingTotal.value),
+  ];
 });
 
-const labels = ['Balance', 'Delegation', 'Reward', 'Unbonding'];
+const labels = computed(() => ['account.balance', 'account.delegation', 'account.rewards', 'account.unbonding_delegations'].map(key => t(key)));
 
 const totalAmount = computed(() => {
   return totalAmountByCategory.value.reduce((p, c) => c + p, 0);
 });
 
+const unbondingCoin = computed(() => ({ amount: unbondingTotal.value, denom: bondDenom.value }));
 const totalValue = computed(() => {
-  let value = 0;
-  delegations.value?.forEach((x) => {
-    value += format.tokenValueNumber(x.balance);
-  });
-  rewards.value?.total?.forEach((x) => {
-    value += format.tokenValueNumber(x);
-  });
-  balances.value?.forEach((x) => {
-    value += format.tokenValueNumber(x);
-  });
-  unbonding.value?.forEach((x) => {
-    x.entries?.forEach((y) => {
-      value += format.tokenValueNumber({amount: y.balance, denom: stakingStore.params.bond_denom});
-    });
-  });
-  return format.formatNumber(value, '0,0.00');
+  const coins = [...balances.value, ...delegations.value.map(row => row.balance),
+    ...(rewards.value.total || []), unbondingCoin.value].filter(coin => Number(coin.amount) > 0);
+  if (!coins.length || coins.some(coin => !format.price(coin.denom))) return '—';
+  const value = coins.reduce((sum, coin) => sum + format.tokenValueNumber(coin), 0);
+  return '$' + value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 });
 
+function dollarValue(coin: Coin) {
+  return format.price(coin.denom) ? '$' + format.tokenValue(coin) : '—';
+}
 
 function loadAccount(address: string) {
   blockchain.rpc.getAuthAccount(address).then((x) => {
     account.value = x.account;
-  });
-  blockchain.rpc.getTxsBySender(address).then((x) => {
-    txs.value = x.tx_responses;
   });
   blockchain.rpc.getDistributionDelegatorRewards(address).then((x) => {
     rewards.value = x;
@@ -104,15 +89,11 @@ function loadAccount(address: string) {
   });
   blockchain.rpc.getStakingDelegatorUnbonding(address).then((x) => {
     unbonding.value = x.unbonding_responses;
-    x.unbonding_responses?.forEach((y) => {
-      y.entries.forEach((z) => {
-        unbondingTotal.value += Number(z.balance);
-      });
-    });
   });
 }
 
 function updateEvent() {
+  historyRevision.value++;
   loadAccount(props.address);
 }
 </script>
@@ -174,6 +155,7 @@ function updateEvent() {
       </div>
       <div class="grid md:!grid-cols-3">
         <div class="md:!col-span-1">
+          <h3 class="text-sm font-semibold">{{ $t('explorer.asset_breakdown', { symbol: bondSymbol }) }}</h3>
           <DonutChart :series="totalAmountByCategory" :labels="labels" />
         </div>
         <div class="mt-4 md:!col-span-2 md:!mt-0 md:!ml-4">          
@@ -197,7 +179,7 @@ function updateEvent() {
                 <div class="text-sm font-semibold">
                   {{ format.formatToken(balanceItem) }}
                 </div>
-                <div class="text-xs">
+                <div v-if="balanceItem.denom === bondDenom" class="text-xs">
                   {{ format.calculatePercent(balanceItem.amount, totalAmount) }}
                 </div>
               </div>
@@ -207,7 +189,7 @@ function updateEvent() {
                 <span
                   class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary dark:invert text-sm"
                 ></span>
-                ${{ format.tokenValue(balanceItem) }}                
+                {{ dollarValue(balanceItem) }}
               </div>
             </div>
             <!--delegations  -->
@@ -243,7 +225,7 @@ function updateEvent() {
                 <span
                   class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary dark:invert text-sm"
                 ></span>
-                ${{ format.tokenValue(delegationItem?.balance) }}                
+                {{ dollarValue(delegationItem.balance) }}
               </div>
             </div>
             <!-- rewards.total -->
@@ -268,14 +250,14 @@ function updateEvent() {
                 <div class="text-sm font-semibold">
                   {{ format.formatToken(rewardItem) }}
                 </div>
-                <div class="text-xs">{{ format.calculatePercent(rewardItem.amount, totalAmount) }}</div>
+                <div v-if="rewardItem.denom === bondDenom" class="text-xs">{{ format.calculatePercent(rewardItem.amount, totalAmount) }}</div>
               </div>
               <div
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
               >
                 <span
                   class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary  dark:invert text-sm"
-                ></span>${{ format.tokenValue(rewardItem) }}
+                ></span>{{ dollarValue(rewardItem) }}
                 
               </div>
             </div>
@@ -298,7 +280,7 @@ function updateEvent() {
                   {{
                     format.formatToken({
                       amount: String(unbondingTotal),
-                      denom: stakingStore.params.bond_denom,
+                      denom: bondDenom,
                     })
                   }}
                 </div>
@@ -310,16 +292,12 @@ function updateEvent() {
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
               >
                 <span class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary dark:invert"></span>
-                ${{format.tokenValue({
-                      amount: String(unbondingTotal),
-                      denom: stakingStore.params.bond_denom,
-                    })
-                  }}                
+                {{ dollarValue(unbondingCoin) }}
               </div>
             </div>
           </div>
           <div class="mt-4 text-lg font-semibold mr-5 pl-5 border-t pt-4 text-right">
-            {{ $t('account.total_value') }}: ${{ totalValue }}
+            {{ $t('account.total_value') }}: {{ totalValue }}
           </div>
         </div>
       </div>
@@ -464,7 +442,7 @@ function updateEvent() {
                     format.formatToken(
                       {
                         amount: entry.initial_balance,
-                        denom: stakingStore.params.bond_denom,
+                        denom: bondDenom,
                       },
                       true,
                       '0,0.[00]'
@@ -476,7 +454,7 @@ function updateEvent() {
                     format.formatToken(
                       {
                         amount: entry.balance,
-                        denom: stakingStore.params.bond_denom,
+                        denom: bondDenom,
                       },
                       true,
                       '0,0.[00]'
@@ -492,49 +470,7 @@ function updateEvent() {
       </div>
     </div>
 
-    <!-- Transactions -->
-    <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
-      <h2 class="card-title mb-4">{{ $t('account.transactions') }}</h2>
-      <div class="overflow-x-auto">
-        <table class="table w-full text-sm">
-          <thead>
-            <tr>
-              <th class="py-3">{{ $t('account.height') }}</th>
-              <th class="py-3">{{ $t('account.hash') }}</th>
-              <th class="py-3">{{ $t('account.messages') }}</th>
-              <th class="py-3">{{ $t('account.time') }}</th>
-            </tr>
-          </thead>
-          <tbody class="text-sm">
-            <tr v-if="txs.length === 0"><td colspan="10"><div class="text-center">{{ $t('account.no_transactions') }}</div></td></tr>
-            <tr v-for="(v, index) in txs" :key="index">
-              <td class="text-sm py-3">
-                <RouterLink :to="`/${chain}/block/${v.height}`" class="text-primary dark:invert">{{
-                  v.height
-                }}</RouterLink>
-              </td>
-              <td class="truncate py-3" style="max-width: 200px">
-                <RouterLink :to="`/${chain}/tx/${v.txhash}`" class="text-primary dark:invert">
-                  {{ v.txhash }}
-                </RouterLink>
-              </td>
-              <td class="flex items-center py-3">
-                <div class="mr-2">
-                  {{ format.messages(v.tx.body.messages) }}
-                </div>
-                <Icon
-                  v-if="v.code === 0"
-                  icon="mdi-check"
-                  class="text-success text-lg"
-                />
-                <Icon v-else icon="mdi-multiply" class="text-error text-lg" />
-              </td>
-              <td class="py-3">{{ format.toLocaleDate(v.timestamp) }} <span class=" text-xs">({{ format.toDay(v.timestamp, 'from') }})</span> </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <TransactionHistory :key="historyRevision + blockchain.endpoint.address" kind="account" :chain="chain" :address="address" />
 
     <!-- Account -->
     <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">

@@ -4,7 +4,9 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useBlockchain } from '@/stores';
-import { isDoraValidatorAddress } from '@/libs/address';
+import { useI18n } from 'vue-i18n';
+import { decodeAddress } from '@/libs/address';
+const { t } = useI18n();
 const vueRouters = useRouter();
 const blockStore = useBlockchain();
 let searchModalShow = ref(false);
@@ -23,25 +25,27 @@ function openSearchModal() {
 async function confirm() {
   errorMessage.value = '';
   const key = searchQuery.value.trim();
-  if (!key) {
-    errorMessage.value = 'Please enter a value!';
-    return;
-  }
-  const height = /^\d+$/;
-  const txhash = /^[A-Z\d]{64}$/;
-  const addr = /^[a-z\d]+1[a-z\d]{38,58}$/;
-
-  const current = blockStore?.current?.chainName || '';
+  const current = blockStore.current?.chainName;
+  const prefix = blockStore.current?.bech32Prefix;
   let section: string;
-  if (height.test(key)) section = 'block';
-  else if (txhash.test(key)) section = 'tx';
-  else if (isDoraValidatorAddress(key)) section = 'staking';
-  else if (addr.test(key)) section = 'account';
-  else {
-    errorMessage.value = 'The input not recognized';
-    return;
+  let target = key;
+  if (/^[0-9a-f]{64}$/i.test(key)) {
+    section = 'tx';
+    target = key.toUpperCase();
+  } else if (/^[1-9]\d{0,18}$/.test(key)) {
+    section = 'block';
+  } else {
+    try {
+      const decoded = decodeAddress(key);
+      if (decoded.prefix === prefix && [20, 32].includes(decoded.data.length)) section = 'account';
+      else if (decoded.prefix === prefix + 'valoper' && decoded.data.length === 20) section = 'staking';
+      else throw new Error('Invalid address');
+      target = key.toLowerCase();
+    } catch {
+      errorMessage.value = t('explorer.invalid_search');
+      return;
+    }
   }
-  const target = section === 'staking' ? key.toLowerCase() : key;
   const path = `/${current}/${section}/${target}`;
   if (vueRouters.currentRoute.value.path !== path) await vueRouters.push(path);
   closeSearchModal();

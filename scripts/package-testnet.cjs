@@ -7,13 +7,16 @@ async function main() {
   const config = require('../vercel.json');
   await fs.access(path.join(project, 'dist/index.html'));
   await fs.rm(output, { recursive: true, force: true });
-  const fn = path.join(output, 'functions/api/pqc.func');
-  await fs.mkdir(fn, { recursive: true });
   await fs.cp(path.join(project, 'dist'), path.join(output, 'static'), { recursive: true });
-  await fs.copyFile(path.join(project, 'api/pqc.cjs'), path.join(fn, 'pqc.cjs'));
-  await fs.writeFile(path.join(fn, '.vc-config.json'), JSON.stringify({
-    runtime: 'nodejs24.x', handler: 'pqc.cjs', launcherType: 'Nodejs', maxDuration: 30,
-  }));
+  for (const [name, maxDuration] of [['pqc', 30], ['delegators', 120]]) {
+    const fn = path.join(output, 'functions/api', name + '.func');
+    const handler = name + '.cjs';
+    await fs.mkdir(fn, { recursive: true });
+    await fs.copyFile(path.join(project, 'api', handler), path.join(fn, handler));
+    await fs.writeFile(path.join(fn, '.vc-config.json'), JSON.stringify({
+      runtime: 'nodejs24.x', handler, launcherType: 'Nodejs', maxDuration,
+    }));
+  }
   await fs.writeFile(path.join(output, 'config.json'), JSON.stringify({ version: 3, routes: config.routes }, null, 2));
 }
 main().catch(err => { console.error(err); process.exitCode = 1; });

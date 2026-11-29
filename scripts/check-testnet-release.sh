@@ -16,6 +16,8 @@ get() {
 get "/release.json?revision=$commit" | jq -e --arg sha "$commit" '.commit == $sha' >/dev/null
 html=$(get /doravotatestnet/pqcauth)
 [[ "$html" == *'id="app"'* && "$html" == *'type="module"'* ]] || { echo 'Missing Explorer application HTML' >&2; exit 1; }
+ranking=$(get '/api/delegators?network=doravotatestnet&validator=doravaloper1q8sgeajxemz2rawe7rr6ln4lfvvxpqwn3prvcp')
+jq -e '(.height | test("^[1-9][0-9]*$")) and (.rows | type == "array" and length <= 10) and (.total >= (.rows | length))' <<< "$ranking" >/dev/null
 status=$(get /pqc-rpc/status)
 height=$(jq -er 'select(.result.node_info.network == "vota-testnet") | .result.sync_info.latest_block_height | select(test("^[1-9][0-9]*$"))' <<< "$status")
 headers=$(mktemp)

@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 import { useBlockchain, useFormatter } from '@/stores';
 import DynamicComponent from '@/components/dynamic/DynamicComponent.vue';
-import { computed, ref } from '@vue/reactivity';
+import { computed, ref } from 'vue';
 import type { Tx, TxResponse } from '@/types';
+import { HttpError } from '@/libs/http';
 import JsonPretty from 'vue-json-pretty';
 import 'vue-json-pretty/lib/styles.css';
 
@@ -16,16 +17,30 @@ const tx = ref(
         tx_response: TxResponse;
     }
 );
-if (props.hash) {
-    blockchain.rpc.getTx(props.hash).then((x) => (tx.value = x));
+const state = ref<'loading' | 'missing' | 'error' | 'ready'>('loading');
+async function load() {
+    state.value = 'loading';
+    try {
+        tx.value = await blockchain.rpc.getTx(props.hash);
+        if (!tx.value?.tx_response) throw new Error('Incomplete transaction response');
+        state.value = 'ready';
+    } catch (error) {
+        state.value = error instanceof HttpError && error.status === 404 ? 'missing' : 'error';
+    }
 }
+load();
 const messages = computed(() => {
     return tx.value.tx?.body?.messages || [];
 });
 </script>
 <template>
     <div>
-        <div v-if="tx.tx_response" class="bg-base-100 px-4 pt-3 pb-4 rounded shadow mb-4">
+        <section v-if="state !== 'ready'" class="bg-base-100 p-4 rounded shadow" aria-live="polite">
+            <h2 class="card-title">{{ $t('tx.title') }}</h2>
+            <p class="my-2">{{ $t('explorer.tx_' + state, { network: props.chain }) }}</p>
+            <button v-if="state !== 'loading'" class="btn btn-outline btn-sm" @click="load">{{ $t('staking.retry') }}</button>
+        </section>
+        <div v-if="state === 'ready'" class="bg-base-100 px-4 pt-3 pb-4 rounded shadow mb-4">
             <h2 class="card-title truncate mb-2">{{ $t('tx.title') }}</h2>
             <div class="overflow-auto-x">
                 <table class="table text-sm">
@@ -88,7 +103,7 @@ const messages = computed(() => {
             </div>
         </div>
 
-        <div v-if="tx.tx_response" class="bg-base-100 px-4 pt-3 pb-4 rounded shadow mb-4">
+        <div v-if="state === 'ready'" class="bg-base-100 px-4 pt-3 pb-4 rounded shadow mb-4">
             <h2 class="card-title truncate mb-2">
                 {{ $t('account.messages') }}: ({{ messages.length }})
             </h2>
@@ -100,7 +115,7 @@ const messages = computed(() => {
             <div v-if="messages.length === 0">{{ $t('tx.no_messages') }}</div>
         </div>
 
-        <div v-if="tx.tx_response" class="bg-base-100 px-4 pt-3 pb-4 rounded shadow">
+        <div v-if="state === 'ready'" class="bg-base-100 px-4 pt-3 pb-4 rounded shadow">
             <h2 class="card-title truncate mb-2">JSON</h2>
             <JsonPretty :data="tx" :deep="3" />
         </div>
