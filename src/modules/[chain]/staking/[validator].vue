@@ -9,6 +9,7 @@ import {
 } from '@/stores';
 import { onMounted, computed, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
+import ValidatorDelegators from '@/components/ValidatorDelegators.vue';
 import CommissionRate from '@/components/ValidatorCommissionRate.vue';
 import {
   consensusPubkeyToHexAddress,
@@ -501,6 +502,11 @@ const tipMsg = computed(() => {
         </div>
       </div>
     </div>
+    <ValidatorDelegators
+      :key="JSON.stringify([props.chain, props.validator, blockchain.endpoint.address])"
+      :chain="props.chain"
+      :validator="props.validator"
+    />
     <div class="mt-5 bg-base-100 shadow rounded p-4">
       <div class="text-lg mb-4 font-semibold">{{ $t('account.transactions') }}</div>
       <div class="rounded overflow-auto">

@@ -178,6 +178,12 @@
       "btn_in": "Masuk"
     },
     "staking": {
+      "delegators": "Delegator",
+      "delegated_amount": "Jumlah delegasi",
+      "loading_delegators": "Memuat delegator…",
+      "no_delegators": "Belum ada delegator untuk validator ini.",
+      "delegators_error": "Gagal memuat delegator.",
+      "retry": "Coba lagi",
       "inflation": "Inflasi",
       "unbonding_time": "Waktu Pembatalan Tautan",
       "double_sign_slashing": "Pemotongan Ganda Tanda Tangan",

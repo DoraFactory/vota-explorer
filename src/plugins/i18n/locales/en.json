@@ -179,6 +179,12 @@
     "btn_in": "In"
   },
   "staking": {
+    "delegators": "Delegators",
+    "delegated_amount": "Delegated amount",
+    "loading_delegators": "Loading delegators…",
+    "no_delegators": "No delegators for this validator.",
+    "delegators_error": "Could not load delegators.",
+    "retry": "Retry",
     "inflation": "Inflation",
     "unbonding_time": "Unbonding Time",
     "double_sign_slashing": "Double Sign Slashing",

@@ -217,10 +217,11 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
       validator_addr,
     });
   }
-  async getStakingValidatorsDelegations(validator_addr: string) {
-    return this.request(this.registry.staking_validators_delegations, {
-      validator_addr,
-    });
+  async getStakingValidatorsDelegations(validator_addr: string, page?: { limit: number; key?: string }) {
+    const query = new URLSearchParams();
+    if (page) query.set("pagination.limit", String(page.limit));
+    if (page?.key) query.set("pagination.key", page.key);
+    return this.request(this.registry.staking_validators_delegations, { validator_addr }, page ? `?${query}` : "");
   }
   async getStakingValidatorsDelegationsDelegator(
     validator_addr: string,

@@ -180,6 +180,12 @@
     "btn_in": "进"
   },
   "staking": {
+    "delegators": "委托人",
+    "delegated_amount": "委托金额",
+    "loading_delegators": "正在加载委托人…",
+    "no_delegators": "该验证人暂无委托人。",
+    "delegators_error": "委托人列表加载失败。",
+    "retry": "重试",
     "inflation": "通胀率",
     "unbonding_time": "赎回时间",
     "double_sign_slashing": "双签惩罚",
