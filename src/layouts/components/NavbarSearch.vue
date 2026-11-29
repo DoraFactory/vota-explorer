@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useBlockchain } from '@/stores';
+import { isDoraValidatorAddress } from '@/libs/address';
 const vueRouters = useRouter();
 const blockStore = useBlockchain();
 let searchModalShow = ref(false);
@@ -34,12 +35,14 @@ async function confirm() {
   let section: string;
   if (height.test(key)) section = 'block';
   else if (txhash.test(key)) section = 'tx';
+  else if (isDoraValidatorAddress(key)) section = 'staking';
   else if (addr.test(key)) section = 'account';
   else {
     errorMessage.value = 'The input not recognized';
     return;
   }
-  const path = `/${current}/${section}/${key}`;
+  const target = section === 'staking' ? key.toLowerCase() : key;
+  const path = `/${current}/${section}/${target}`;
   if (vueRouters.currentRoute.value.path !== path) await vueRouters.push(path);
   closeSearchModal();
 }
@@ -75,7 +78,7 @@ async function confirm() {
           >
             <span class="mr-2">Search</span>
             <span class="capitalize text-sm md:!text-base"
-              >Height/Transaction/Account Address</span
+              >Height / Transaction / Account or Validator Address</span
             >
           </div>
           <label
@@ -95,7 +98,7 @@ async function confirm() {
             <input
               class="input flex-1 w-full !input-bordered"
               v-model="searchQuery"
-              placeholder="Height/Transaction/Account Address"
+              placeholder="Height / Transaction / Account or Validator Address"
             />
             <div
               class="mt-2 text-right text-sm text-error"

@@ -12,6 +12,15 @@ export function decodeAddress(address: string) {
   return fromBech32(address, 1023);
 }
 
+// Both supported Dora networks use the same operator address prefix.
+export function isDoraValidatorAddress(address: string) {
+  try {
+    return decodeAddress(address).prefix === 'doravaloper';
+  } catch {
+    return false;
+  }
+}
+
 export function valoperToPrefix(valoper?: string) {
   if (!valoper) return '';
   const prefixIndex = valoper.indexOf('valoper');
