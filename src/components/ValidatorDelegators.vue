@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { useBlockchain, useFormatter } from '@/stores';
-import type { Delegation } from '@/types';
+import { useBlockchain } from '@/stores';
+import { numberWithCommas } from '@/libs/utils';
+import { Decimal } from '@cosmjs/math';
+import type { Coin, Delegation } from '@/types';
 
 const props = defineProps<{ chain: string; validator: string }>();
 const blockchain = useBlockchain();
-const format = useFormatter();
 const rows = ref<Delegation[]>([]);
 const nextKey = ref<string>();
 const loading = ref(false);
 const failed = ref(false);
+
+function displayBalance({ amount, denom }: Coin) {
+  const asset = blockchain.current?.assets.find(asset => asset.base === denom);
+  const unit = asset?.denom_units.find(unit => unit.denom.toLowerCase() === asset.display.toLowerCase());
+  // Show sub-millionth balances in base units so they stay legible.
+  if (!asset || !unit || amount.length <= unit.exponent - 6) return `${numberWithCommas(amount)} ${denom}`;
+  const value = Decimal.fromAtomics(amount, unit.exponent).toString();
+  return `${numberWithCommas(value)} ${asset.symbol}`;
+}
 
 async function loadPage() {
   if (loading.value) return;
@@ -49,7 +59,7 @@ onMounted(loadPage);
               {{ row.delegation.delegator_address }}
             </RouterLink>
           </td>
-          <td class="text-right tabular-nums">{{ format.formatToken(row.balance, true, '0,0.[000000]') }}</td>
+          <td class="text-right tabular-nums">{{ displayBalance(row.balance) }}</td>
         </tr>
       </tbody>
     </table>
