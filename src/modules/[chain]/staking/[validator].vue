@@ -11,6 +11,7 @@ import { onMounted, computed, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import TransactionHistory from '@/components/TransactionHistory.vue';
 import ValidatorDelegators from '@/components/ValidatorDelegators.vue';
+import { HttpError } from '@/libs/http';
 import CommissionRate from '@/components/ValidatorCommissionRate.vue';
 import {
   consensusPubkeyToHexAddress,
@@ -44,16 +45,15 @@ const addresses = ref(
     valCons: string;
   }
 );
-const selfBonded = ref({} as Delegation);
+const selfBond = ref<Coin>();
 const delegatorBonded = ref({} as Delegation);
 
 addresses.value.account = operatorAddressToAccount(validator);
-// load self bond
-staking
-  .fetchValidatorDelegation(validator, addresses.value.account)
-  .then((x) => {
-    if (x) {
-      selfBonded.value = x.delegation_response;
+staking.fetchValidatorDelegation(validator, addresses.value.account)
+  .then(result => { selfBond.value = result?.delegation_response?.balance; })
+  .catch(error => {
+    if (error instanceof HttpError && error.status === 404) {
+      selfBond.value = { amount: '0', denom: staking.params.bond_denom || blockchain.current?.assets[0]?.base || 'peaka' };
     }
   });
 
@@ -67,13 +67,8 @@ const apr = computed(() => {
 });
 
 const selfRate = computed(() => {
-  if (selfBonded.value.balance?.amount) {
-    return format.calculatePercent(
-      selfBonded.value.balance.amount,
-      v.value.tokens
-    );
-  }
-  return '-';
+  if (selfBond.value?.amount === '0') return '0%';
+  return format.calculatePercent(selfBond.value?.amount, v.value.tokens);
 });
 
 const hasDelegatorBonded = computed(() => {
@@ -315,7 +310,8 @@ const tipMsg = computed(() => {
               </div>
               <div class="ml-3 flex flex-col justify-center">
                 <h4>
-                  {{ format.formatToken(selfBonded.balance) }} ({{ selfRate }})
+                  <template v-if="selfBond">{{ format.formatToken(selfBond) }} ({{ selfRate }})</template>
+                  <template v-else>—</template>
                 </h4>
                 <span class="text-sm">{{ $t('staking.self_bonded') }}</span>
               </div>
