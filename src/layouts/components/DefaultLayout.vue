@@ -303,9 +303,9 @@ function selected(route: any, nav: NavLink) {
 
       <!-- 👉 Pages -->
       <div style="min-height: calc(100vh - 180px);">
-        <RouterView v-slot="{ Component }">
+        <RouterView v-slot="{ Component, route }">
           <Transition mode="out-in">
-            <Component :is="Component" />
+            <Component :is="Component" :key="route.path" />
           </Transition>
         </RouterView>
       </div>

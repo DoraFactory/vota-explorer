@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { Icon } from '@iconify/vue';
-import { onMounted, ref } from 'vue';
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useBlockchain } from '@/stores';
@@ -9,22 +9,19 @@ const blockStore = useBlockchain();
 let searchModalShow = ref(false);
 let searchQuery = ref('');
 let errorMessage = ref('');
-onMounted(() => {});
 
 function closeSearchModal() {
   searchModalShow.value = false;
 }
 function openSearchModal() {
+  searchQuery.value = '';
+  errorMessage.value = '';
   searchModalShow.value = true;
 }
 
-function preventClick(event: any) {
-  event.preventDefault();
-  event.stopPropagation();
-}
-function confirm() {
+async function confirm() {
   errorMessage.value = '';
-  const key = searchQuery.value;
+  const key = searchQuery.value.trim();
   if (!key) {
     errorMessage.value = 'Please enter a value!';
     return;
@@ -34,35 +31,24 @@ function confirm() {
   const addr = /^[a-z\d]+1[a-z\d]{38,58}$/;
 
   const current = blockStore?.current?.chainName || '';
-  const routeParams = vueRouters?.currentRoute?.value;
-
-  if (!Object.values(routeParams?.params).includes(key)) {
-    if (height.test(key)) {
-      vueRouters.push({ path: `/${current}/block/${key}` });
-      setTimeout(() => {
-        closeSearchModal();
-      }, 1000);
-    } else if (txhash.test(key)) {
-      vueRouters.push({ path: `/${current}/tx/${key}` });
-      setTimeout(() => {
-        closeSearchModal();
-      }, 1000);
-      //     this.$router.push({ name: 'transaction', params: { chain: c.chain_name, hash: key } })
-    } else if (addr.test(key)) {
-      vueRouters.push({ path: `/${current}/account/${key}` });
-      setTimeout(() => {
-        closeSearchModal();
-      }, 1000);
-    } else {
-      errorMessage.value = 'The input not recognized';
-    }
+  let section: string;
+  if (height.test(key)) section = 'block';
+  else if (txhash.test(key)) section = 'tx';
+  else if (addr.test(key)) section = 'account';
+  else {
+    errorMessage.value = 'The input not recognized';
+    return;
   }
+  const path = `/${current}/${section}/${key}`;
+  if (vueRouters.currentRoute.value.path !== path) await vueRouters.push(path);
+  closeSearchModal();
 }
 </script>
 <template>
   <div>
     <button
       class="btn btn-ghost btn-circle btn-sm mx-1"
+      aria-label="Search"
       @click="openSearchModal"
     >
       <Icon
@@ -77,9 +63,10 @@ function confirm() {
       class="cursor-pointer modal !pointer-events-auto !opacity-100 !visible"
       @click="closeSearchModal"
     >
-      <div
+      <form
         class="relative modal-box cursor-default"
-        @click="(event) => preventClick(event)"
+        @click.stop
+        @submit.prevent="confirm"
       >
         <!-- header -->
         <div class="flex items-center justify-between">
@@ -120,11 +107,11 @@ function confirm() {
         </div>
         <!-- foot -->
         <div class="mt-6">
-          <button class="w-full btn btn-primary" @click="confirm">
+          <button type="submit" class="w-full btn btn-primary">
             Confirm
           </button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
 </template>
