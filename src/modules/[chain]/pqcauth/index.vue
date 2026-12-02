@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useWalletStore, useBlockchain, useTxDialog } from '@/stores';
 import { getPqc, pqc, runPqc, checkPqcSigner, connectPqc } from '@/pqc';
+import { assertSelectedKeplrAccount } from '@/pqc/walletIdentity';
 const { locale } = useI18n();
 const zh = computed(() => ['cn','zh','zh-CN'].includes(locale.value));
 const t = (cn: string, en: string) => zh.value ? cn : en;
@@ -24,7 +25,16 @@ async function refresh() {
   snapshot.value = null; error.value = ''; pending.value = null;
   if (!owner || !supported.value) { loading.value = false; return; }
   loading.value = true;
-  try { const client = await getPqc(); if (v !== version) return; pending.value = client.pending(owner); const state = await client.refresh(owner); if (v !== version) return; snapshot.value = state; pending.value = client.pending(owner); }
+  try {
+    if (wallet.connectedWallet?.wallet === 'Keplr') await assertSelectedKeplrAccount((window as any).keplr, owner);
+    if (v !== version) return;
+    const client = await getPqc();
+    if (v !== version) return;
+    pending.value = client.pending(owner);
+    const state = await client.refresh(owner);
+    if (v !== version) return;
+    snapshot.value = state; pending.value = client.pending(owner);
+  }
   catch (e: any) { if (v === version) error.value = e.message; }
   finally { if (v === version) loading.value = false; }
 }

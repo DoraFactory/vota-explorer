@@ -76,7 +76,7 @@ export async function runPqc<T>(action: (client: any) => Promise<T>): Promise<T 
 }
 export function installPqc() {
   watch(() => [useWalletStore().currentAddress, useWalletStore().connectedWallet?.wallet, useBlockchain().chainName], () => { pqc.revision++; pqc.receipt = null; }, { flush: 'sync' });
-  window.addEventListener('keplr_keystorechange', () => { pqc.revision++; });
+  window.addEventListener('keplr_keystorechange', () => { pqc.revision++; pqc.receipt = null; });
   // Installed before mounting any transaction button. It also covers token conversion.
   (window as any).doraPqcTransactions = {
     language: () => /^(cn|zh)/i.test(String(i18n.global.locale.value)) ? 'zh' : 'en',

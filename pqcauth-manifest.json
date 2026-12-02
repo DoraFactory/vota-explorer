@@ -2,8 +2,9 @@
   "description": "Pinned development review snapshot: signer onboarding and transaction audit fixes; not a production release.",
   "source_repository": "https://github.com/DoraFactory/pqcauth-client",
   "files": {
-    "explorer.js": "523021df4b95345c82c40405424167ed8ea1cf0b12ac32af34557350a53aeaaf",
-    "explorer.d.ts": "cd77a03dceadce274e84d60e1e50fe4e5cd68cd3fa6930001572b9b19baebd73"
+    "explorer.js": "344a9366aee2144af313e3ba4376faff08e3780ca04746afdfcaa8379a0685c4",
+    "explorer.d.ts": "8868bebd76a361b371392a01ed5720bc6cedc4b2e267250a62b19ad9528c8765"
   },
-  "source_commit": "c0d57378795531c777ccd93873391a6864e0d173"
+  "source_commit": "2651f41d11247940c48c50f05da0f343a2c4ea80",
+  "lock_sha256": "467955b10e75f6a0e47bd28d477567f6950d54ad337d517cb53951c39c1a79e7"
 }
