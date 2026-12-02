@@ -2,8 +2,8 @@
   "description": "Reviewed browser SDK for the Dora Vota testnet Explorer.",
   "source_repository": "https://github.com/DoraFactory/pqcauth-client",
   "files": {
-    "explorer.js": "f9671f372e47331e4068876d39c5b16c8f0252045ddbc951b301b38338d634c8",
-    "explorer.d.ts": "6633e41a4edf4af0f1656514cdfb31f2e4b2c81c007ab1265368daa9b3f84c87"
+    "explorer.js": "7fbba48a5ea1757c7663b1b9d216408aac14dae08cbb153869a5c97a7881f7ab",
+    "explorer.d.ts": "8868bebd76a361b371392a01ed5720bc6cedc4b2e267250a62b19ad9528c8765"
   },
-  "source_commit": "6f7aa0ddda4c7e6ed1134c77db4e553d6603d9b0"
+  "source_commit": "efd5b3e25714448f105fd47cbdd5a80ad36e5c10"
 }
