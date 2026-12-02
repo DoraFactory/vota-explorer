@@ -3006,7 +3006,11 @@ var Pointk1 = /* @__PURE__ */ weierstrass(secp256k1_CURVE, {
 var secp256k1 = /* @__PURE__ */ ecdsa(Pointk1, sha256);
 
 // ../../packages/core/src/bytes.js
-var bytesEqual = (a, b) => a?.length === b?.length && a?.every((v, i) => v === b[i]);
+function bytesEqual(a, b) {
+  if (!ArrayBuffer.isView(a) || !ArrayBuffer.isView(b) || Object.prototype.toString.call(a) !== "[object Uint8Array]" || Object.prototype.toString.call(b) !== "[object Uint8Array]" || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 var b64 = (bytes) => btoa(String.fromCharCode(...bytes));
 var unb64 = (value) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 var hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
@@ -3061,7 +3065,8 @@ function fields(v, required, optional = []) {
   if (!v || typeof v !== "object" || Array.isArray(v) || Object.keys(v).some((k) => ![...required, ...optional].includes(k)) || required.some((k) => !Object.hasOwn(v, k))) throw Error("Invalid transaction message fields");
 }
 function transactionText(v, max = 256) {
-  if (typeof v !== "string" || new TextEncoder().encode(v).length > max || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(v)) throw Error("Invalid transaction text");
+  if (typeof v !== "string" || new TextEncoder().encode(v).length > max || /[\p{Cc}\p{Cs}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(v))
+    throw Error("Invalid transaction text");
   return v;
 }
 function address(v, operator = false) {
@@ -3136,6 +3141,7 @@ function normalizeMessages(messages, owner) {
         fields(h, ["revisionNumber", "revisionHeight"]);
         value = { sourcePort: v.sourcePort, sourceChannel: v.sourceChannel, token: coin2(v.token), sender: signer(v.sender, owner), receiver: transactionText(v.receiver), timeoutHeight: { revisionNumber: number(h.revisionNumber), revisionHeight: number(h.revisionHeight) }, timeoutTimestamp: number(v.timeoutTimestamp ?? "0"), memo: transactionText(v.memo ?? "") };
         if (!value.receiver || value.receiver.trim() !== value.receiver || !BigInt(value.timeoutTimestamp) && !BigInt(value.timeoutHeight.revisionHeight)) throw Error("IBC receiver or timeout is missing");
+        if (new RegExp("\\p{Default_Ignorable_Code_Point}", "u").test(value.receiver)) throw Error("Invalid transaction text");
         break;
       }
       default:
@@ -5156,9 +5162,23 @@ var ml_dsa65 = /* @__PURE__ */ (() => getDilithium({
 }))();
 
 // ../../packages/sdk/src/index.js
+function signDocAccountNumber(value) {
+  if (value && typeof value === "object" && value.__isLong__ === true) {
+    if (typeof value.unsigned !== "boolean" || !Number.isInteger(value.low) || value.low < -2147483648 || value.low > 2147483647 || !Number.isInteger(value.high) || value.high < -2147483648 || value.high > 2147483647) {
+      throw new Error("Invalid protobuf account number");
+    }
+    return (BigInt(value.high >>> 0) << 32n | BigInt(value.low >>> 0)).toString();
+  }
+  return uint64(value, "account number").toString();
+}
 function assertSigned(expected, response, publicKey) {
   const got = response?.signed;
-  if (!got || got.chainId !== expected.chainId || String(got.accountNumber) !== String(expected.accountNumber) || !bytesEqual(got.bodyBytes, expected.bodyBytes) || !bytesEqual(got.authInfoBytes, expected.authInfoBytes)) {
+  let sameAccount = false;
+  try {
+    sameAccount = !!got && signDocAccountNumber(got.accountNumber) === signDocAccountNumber(expected.accountNumber);
+  } catch {
+  }
+  if (!got || got.chainId !== expected.chainId || !sameAccount || !bytesEqual(got.bodyBytes, expected.bodyBytes) || !bytesEqual(got.authInfoBytes, expected.authInfoBytes)) {
     throw new Error("Keplr changed the transaction, fees, or account details; broadcast stopped. Rebuild the transaction");
   }
   if (response.signature?.pub_key?.type !== "tendermint/PubKeySecp256k1" || !bytesEqual(unb64(response.signature.pub_key.value), publicKey) || unb64(response.signature.signature).length !== 64) {
@@ -5250,7 +5270,7 @@ async function submitOnce({
 }
 
 // ../../packages/sdk/src/public-testnet-site.js
-var STORE_SIGNER_ID = null;
+var STORE_SIGNER_ID = "khkkagghdjgmoaipkdppppikhfpldipc";
 var explorerOrigin = "https://vota-testnet-explorer.dorafactory.org";
 var SIGNER_EXPLORER_URL = explorerOrigin + "/doravotatestnet/pqcauth";
 var SIGNER_ORIGINS = Object.freeze([explorerOrigin]);
@@ -5377,6 +5397,8 @@ function verifySignerResult(request, account, result, algorithm) {
   if (account.owner !== request.owner) throw Error("Signer account mismatch");
   exact(result, ["plan", "proofs", "bodyBytes", "authInfoBytes"]);
   const d = validatePlan(result.plan);
+  if (d.kind === "rotate" && account.replacementPublicKey && account.replacementPublicKey !== d.signingPublicKey && account.replacementPublicKey !== d.newSigningPublicKey)
+    throw Error("Replacement signing key changed. Prepare the rotation again.");
   if (account.replacementPublicKey && account.replacementPublicKey === d.signingPublicKey) {
     account = { ...account, signingPublicKey: account.replacementPublicKey };
   }
@@ -5457,6 +5479,12 @@ var PqcSignerClient = class {
 };
 
 // ../../packages/sdk/src/signer-chain.js
+function checkedRoleKey(key, owner, id2, role) {
+  if (!key || key.owner !== owner || key.role !== role || key.algorithm !== "ALGORITHM_ML_DSA_65" || key.status !== "KEY_STATUS_LIVE" || uint64(id2) === 0n || uint64(key.key_id) !== uint64(id2))
+    throw Error("Registered keys unavailable");
+  publicBytes(key.public_key, 1952);
+  return key.public_key;
+}
 function checkBlockTime(time) {
   if (!Number.isFinite(time) || Math.abs(Date.now() - time) > 12e4)
     throw Error("Block time is outside the allowed range. Check your system clock and whether the testnet node is up to date.");
@@ -5475,9 +5503,10 @@ var SignerChain = class {
     } catch {
       throw Error(`Testnet returned an unreadable response (${r.status})`);
     }
-    const absent = optional && r.status === 500 && d.code === 2 && d.message === "codespace pqcauth code 5: PQC account policy not found";
-    if (!r.ok && r.status === 404 && d.code === 5 && path.startsWith("/cosmos/auth/v1beta1/account_info/")) throw Error("This account has no on-chain record yet. Receive test DORA, then retry.");
+    const absent = optional && r.status === 500 && d?.code === 2 && d.message === "codespace pqcauth code 5: PQC account policy not found";
+    if (!r.ok && r.status === 404 && d?.code === 5 && path.startsWith("/cosmos/auth/v1beta1/account_info/")) throw Error("This account has no on-chain record yet. Receive test DORA, then retry.");
     if (!r.ok && !absent) throw Error(`Testnet query failed (${r.status})`);
+    if (!absent && (!d || typeof d !== "object" || Array.isArray(d))) throw Error(`Testnet returned an unreadable response (${r.status})`);
     if (height) {
       const returned = r.headers.get("x-cosmos-block-height");
       if (absent && returned === null) {
@@ -5491,6 +5520,31 @@ var SignerChain = class {
   }
   policy(owner) {
     return this.query(`/doravota/pqcauth/v1/accounts/${owner}`, void 0, true);
+  }
+  async policyAtHeight(owner, height) {
+    const path = `/doravota/pqcauth/v1/accounts/${owner}`;
+    const list = await this.query(path + "/keys?pagination.limit=1", void 0, false, height);
+    if (!Array.isArray(list.keys) || list.keys.length > 1 || !list.pagination || !(list.pagination.next_key === null || typeof list.pagination.next_key === "string"))
+      throw Error("Invalid PQC key list at the requested block.");
+    if (list.keys.length === 0) {
+      if (list.pagination.next_key !== null && list.pagination.next_key !== "")
+        throw Error("Incomplete PQC key list at the requested block.");
+      return null;
+    }
+    if (list.keys[0]?.owner !== owner) throw Error("Invalid PQC key list at the requested block.");
+    const result = await this.query(path, void 0, false, height);
+    const policy = result?.policy;
+    if (policy?.owner !== owner || typeof policy.self_enforced !== "boolean") throw Error("Incomplete PQC account state");
+    if (result.active_signing_key)
+      checkedRoleKey(result.active_signing_key, owner, policy.current_signing_key_id, "KEY_ROLE_SIGNING");
+    else if (uint64(policy.pending_effective_height ?? "0") <= uint64(height))
+      throw Error("Incomplete PQC account state");
+    return result;
+  }
+  async recoveryKeyAtHeight(owner, id2, height) {
+    const keyId = uint64(id2);
+    const result = await this.query(`/doravota/pqcauth/v1/accounts/${owner}/keys/${keyId}`, void 0, false, height);
+    return checkedRoleKey(result?.key, owner, keyId, "KEY_ROLE_RECOVERY");
   }
   async status() {
     const r = await this.fetcher(this.rpc + "/status", { signal: AbortSignal.timeout(1e4), cache: "no-store", redirect: "error" });
@@ -5513,7 +5567,7 @@ var SignerChain = class {
       if (height2 === 0n || height2 > 0x7fffffffffffffffn) throw Error("Invalid chain account or block height");
       const [params2, policy2, account2] = await Promise.all([
         this.query("/doravota/pqcauth/v1/params", void 0, false, pinned),
-        this.query(`/doravota/pqcauth/v1/accounts/${owner}`, void 0, true, pinned),
+        this.policyAtHeight(owner, pinned),
         this.query(`/cosmos/auth/v1beta1/account_info/${owner}`, void 0, false, pinned)
       ]);
       return { height: height2, time: time2, params: params2, policy: policy2, account: account2 };
@@ -5522,7 +5576,7 @@ var SignerChain = class {
     checkBlockTime(time);
     if (params.params?.network_id !== SIGNER_NETWORK.networkId || params.effective_emergency_mode !== "EMERGENCY_MODE_NORMAL") throw Error("Testnet identity, version, freshness or emergency state mismatch");
     if (!["ENFORCEMENT_MODE_OPTIONAL", "ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED", "ENFORCEMENT_MODE_REQUIRED"].includes(params.effective_enforcement_mode)) throw Error("PQC enforcement is disabled or unknown");
-    if (!account.info) throw Error("Invalid chain account or block height");
+    if (account?.info?.address !== owner) throw Error("Invalid chain account or block height");
     return { height: height.toString(), params, policy, info: account.info };
   }
 };
@@ -5532,8 +5586,9 @@ function assertPlanState(d, s) {
   const height = uint64(s.height), expiry = uint64(d.timeoutHeight);
   if (expiry <= height || expiry > height + 120n) throw Error("Transaction expired or validity is too long");
   if (d.kind === "register") {
-    if (s.policy) throw Error("Account is already registered");
-    return;
+    if (s.policy === null) return;
+    if (!s.policy?.policy) throw Error("Incomplete PQC account state");
+    throw Error("Account is already registered");
   }
   const p = s.policy;
   if (!p?.active_signing_key || p.active_signing_key.public_key !== d.signingPublicKey || uint64(p.active_signing_key.key_id).toString() !== d.keyId || uint64(p.policy.policy_version).toString() !== d.policyVersion || uint64(p.policy.pending_effective_height ?? "0") !== 0n) throw Error("PQC policy or signing key changed");
@@ -5549,8 +5604,9 @@ function assertPlanState(d, s) {
 function requiresPqc(s) {
   const mode = s.params?.effective_enforcement_mode;
   if (!["ENFORCEMENT_MODE_OPTIONAL", "ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED", "ENFORCEMENT_MODE_REQUIRED"].includes(mode)) throw Error("Unknown or disabled enforcement mode");
-  if (s.policy && (typeof s.policy.policy?.self_enforced !== "boolean" || !s.policy.active_signing_key)) throw Error("Incomplete PQC account state");
+  if (s.policy !== null && typeof s.policy?.policy?.self_enforced !== "boolean") throw Error("Incomplete PQC account state");
   if (s.policy && uint64(s.policy.policy.pending_effective_height ?? "0") !== 0n) throw Error("Protection is changing. Refresh after activation.");
+  if (s.policy && !s.policy.active_signing_key) throw Error("Incomplete PQC account state");
   return !!s.policy?.policy.self_enforced || mode === "ENFORCEMENT_MODE_REQUIRED" || mode === "ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED" && !!s.policy;
 }
 
