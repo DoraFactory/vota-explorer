@@ -7,7 +7,11 @@ if [[ "${1:-}" != --local-session || -n "${GITHUB_ACTIONS:-}" ]]; then
 fi
 vc() { vercel "$@" --scope dora-factory; }
 : "${GITHUB_SHA:?Missing commit}"
-[[ "$GITHUB_REF" == refs/heads/dev && "$GITHUB_REPOSITORY" == DoraFactory/maci-explorer ]] || { echo "Unexpected source repository or branch" >&2; exit 1; }
+# GitHub keeps repository IDs stable across renames. Local CLI sessions can
+# resolve the same ID through the authenticated repository endpoint.
+[[ "$GITHUB_REF" == refs/heads/dev && "$GITHUB_REPOSITORY" == DoraFactory/* ]] || { echo "Unexpected source repository or branch" >&2; exit 1; }
+repo_id=${GITHUB_REPOSITORY_ID:-$(gh api "repos/$GITHUB_REPOSITORY" --jq '.id')}
+[[ "$repo_id" == 676475694 ]] || { echo "Unexpected source repository ID" >&2; exit 1; }
 [[ "$VERCEL_PROJECT_ID" == prj_DPQdUKTcjnaR4Bxu3oOTY0oX8VJD && "$VERCEL_ORG_ID" == team_ZlZUSftPr60QywKCWBYKGqib ]] || { echo "Unexpected deployment target" >&2; exit 1; }
 jq -n --arg org "$VERCEL_ORG_ID" --arg project "$VERCEL_PROJECT_ID" '{orgId:$org,projectId:$project}' > .vercel/project.json
 jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' .vercel/output/static/release.json >/dev/null
