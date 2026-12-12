@@ -1,9 +1,9 @@
 name: Vota Explorer CI
 on:
   push:
-    branches: [master, dev, feat/local-pqcauth-integration]
+    branches: [master, dev, feat/local-pqcauth-integration, feat/pqcauth-slh-dsa-sha2-128s]
   pull_request:
-    branches: [master, dev, feat/local-pqcauth-integration]
+    branches: [master, dev, feat/local-pqcauth-integration, feat/pqcauth-slh-dsa-sha2-128s]
 permissions:
   contents: read
 concurrency:
@@ -20,14 +20,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.14.1'
-      - name: Require read access to the private companion repository
-        env:
-          DEPENDENCY_READ_TOKEN: ${{ secrets.INTEGRATION_REPOS_TOKEN }}
-        run: |
-          if [ -z "$DEPENDENCY_READ_TOKEN" ]; then
-            echo '::error::Configure INTEGRATION_REPOS_TOKEN with read-only Contents access to DoraFactory/pqcauth-client. The default token cannot read another private repository.'
-            exit 1
-          fi
       - name: Read reviewed dependency revisions
         run: |
           WIDGET_COMMIT=$(node scripts/verify-reviewed-source.cjs widget-manifest.json)
@@ -52,7 +44,6 @@ jobs:
           repository: DoraFactory/pqcauth-client
           ref: ${{ env.PQCAUTH_COMMIT }}
           path: .reviewed-pqcauth
-          token: ${{ secrets.INTEGRATION_REPOS_TOKEN }}
           persist-credentials: false
       - name: Build and check reviewed PQCAuth client
         working-directory: .reviewed-pqcauth
@@ -75,6 +66,16 @@ jobs:
           npm run type-check
           case "$TARGET_BRANCH" in
             master) yarn bundle ;;
-            dev|feat/local-pqcauth-integration) yarn bundle-test ;;
+            dev|feat/local-pqcauth-integration|feat/pqcauth-slh-dsa-sha2-128s)
+              yarn bundle-test
+              printf '{"commit":"%s"}\n' "$GITHUB_SHA" > dist/release.json
+              ;;
             *) echo "Unsupported target branch" >&2; exit 1 ;;
           esac
+      - name: Archive the checked testnet Explorer for deployment comparison
+        if: github.event_name == 'push' && !github.event.deleted && github.ref_name != 'master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vota-explorer-testnet-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error

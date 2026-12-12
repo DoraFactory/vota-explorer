@@ -251,7 +251,10 @@ const explorerTx = computed(() => {
           <button class="btn btn-sm" :disabled="!!checkingHash || pqc.busy" @click="checkArchived(r.txhash)">{{ t('查询结果','Check result') }}</button>
         </div>
       </section>
-      <p v-if="historyResult" role="status" class="break-all">{{ historyResult }}</p>
+      <section v-if="historyResult" role="status" class="bg-base-100 dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
+        <h2 class="font-semibold">{{ t('历史交易查询结果', 'Previous transaction result') }}</h2>
+        <p class="mt-2 text-sm leading-relaxed break-words">{{ historyResult }}</p>
+      </section>
       <section v-if="pending || pqc.receipt" class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">
         <h2 class="text-xl font-semibold">{{ pending ? t('等待交易结果','Transaction pending') : t('最近的交易','Latest transaction') }}</h2>
         <p class="font-mono text-sm break-all my-4">{{ pending?.txhash || pqc.receipt?.txhash }}</p>
