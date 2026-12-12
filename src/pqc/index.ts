@@ -63,7 +63,7 @@ export async function connectPqc(owner: string, assertActive: () => void = () =>
   guard(); connecting = true; pqc.busy = true;
   try {
     const client = await getPqc(); guard();
-    const account = await client.connect(owner); guard();
+    const account = await client.connect(owner, guard); guard();
     return account;
   } finally { connecting = false; pqc.busy = false; }
 }
@@ -71,7 +71,13 @@ export async function runPqc<T>(action: (client: any) => Promise<T>): Promise<T 
   if (pqc.busy) return;
   pqc.busy = true; pqc.error = ''; pqc.receipt = null; setStep('checking');
   try { const result = await action(await getPqc()); if (!pqc.receipt) setStep('done'); return result; }
-  catch (e: any) { pqc.error = e.message || String(e); setStep('error'); }
+  catch (e: any) {
+    const zh = ['cn','zh','zh-CN'].includes(String(i18n.global.locale.value));
+    pqc.error = e.code === 'SIGNER_UPDATE_REQUIRED' && zh
+      ? '当前插件不支持此操作。请先更新 PQC Signer 并刷新页面。尚未签名或发送交易。'
+      : e.message || String(e);
+    setStep('error');
+  }
   finally { pqc.busy = false; }
 }
 export function installPqc() {

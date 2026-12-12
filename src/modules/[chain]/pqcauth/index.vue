@@ -25,6 +25,7 @@ const pendingChange = computed(() => !!policy.value && (policy.value.pending_eff
 const required = computed(() => !!snapshot.value && (policy.value?.self_enforced || snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED' || (snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED' && !!policy.value)));
 const pending = ref<any>(null);
 const cancellableHash = ref('');
+const waitingWindow = ref<{reviewHeight: string; lastInclusionHeight: string; overlap: boolean} | null>(null);
 const historyResult = ref('');
 const checkingHash = ref('');
 const unresolved = ref<Array<{ txhash: string }>>([]);
@@ -36,8 +37,11 @@ function showState(client: any, owner: string, state: any) {
   pending.value = client.pending(owner);
   unresolved.value = client.unresolved(owner);
   snapshot.value = state;
-  if (pending.value && recovering.value && blocksLeft.value && client.canCancelPastPending(owner, state))
-    cancellableHash.value = pending.value.txhash;
+  waitingWindow.value = null;
+  if (pending.value && recovering.value && blocksLeft.value) {
+    if (client.canCancelPastPending(owner, state)) cancellableHash.value = pending.value.txhash;
+    else waitingWindow.value = client.cancellationWindow(owner, state);
+  }
 }
 const recovering = computed(() => pendingChange.value &&
   policy.value.pending_change_kind === 'POLICY_CHANGE_KIND_RECOVER_SIGNING');
@@ -108,6 +112,7 @@ const connectionMessage = computed(() => {
   if (connectionState.value === 'connecting') return t('正在读取 Keplr 当前账户，请按钱包提示授权，然后在 PQC 插件中确认连接。此步骤不签署交易。', 'Reading the current Keplr account. Follow the wallet prompts, then approve the connection in PQC Signer. No transaction is signed.');
   if (connectionState.value === 'connected') return t('账户已连接到 PQC 签名器。', 'Account connected to PQC Signer.');
   const message = connectionError.value;
+  if (message === 'SIGNER_UPDATE_REQUIRED') return t('请先更新 PQC Signer 并刷新页面，再连接此账户。','Update PQC Signer and reload the page before connecting this account.');
   if (/Select the connected software Keplr account/.test(message)) return t('Keplr 当前账户与页面账户不匹配，或当前使用了不支持的硬件账户。请在右上角重新连接对应的 Keplr 软件账户。', 'The Keplr account does not match this page, or it is an unsupported hardware account. Reconnect the matching Keplr software account in the upper-right corner.');
   if (/Connect Keplr/.test(message)) return t('请先在右上角连接 Keplr 钱包。', 'Connect Keplr in the upper-right corner first.');
   if (/rejected|closed|expired/i.test(message)) return t('连接已取消或已过期，可重新连接。', 'The connection was cancelled or expired. You can connect again.');
@@ -121,7 +126,12 @@ async function connect() {
   connectionState.value = 'connecting'; connectionError.value = '';
   const guard = () => { if (!mounted || v !== connectionVersion) throw Error('Account or network changed. Start again.'); };
   try { await connectPqc(owner, guard); guard(); connectionState.value = 'connected'; }
-  catch (e: any) { if (mounted && v === connectionVersion) { connectionError.value = e.message || String(e); connectionState.value = 'error'; } }
+  catch (e: any) {
+    if (mounted && v === connectionVersion) {
+      connectionError.value = e.code === 'SIGNER_UPDATE_REQUIRED' ? e.code : e.message || String(e);
+      connectionState.value = 'error';
+    }
+  }
 }
 async function manage(kind: string) {
   if (pqc.busy || (kind === 'cancelRecovery' ? !canCancel.value : pending.value || pendingChange.value)) return;
@@ -163,7 +173,7 @@ async function checkArchived(hash: string) {
     });
     if (!current()) return;
     unresolved.value = client.unresolved(owner);
-    historyResult.value = hash + ' · ' + (!receipt ? t('暂未查到回执', 'Receipt unavailable') :
+    historyResult.value = hash + ' · ' + (!receipt ? t('暂未查到回执，已保留原交易哈希，请勿重复发送。', 'No receipt yet. The transaction hash is saved. Do not resend.') :
       receipt.state === 'confirmed' ? t('已确认', 'Confirmed') : t('链上执行失败', 'Failed on chain'));
   } catch {
     if (current()) historyResult.value = t('无法核对回执，已保留原记录。','Could not verify the receipt. The record was retained.');
@@ -197,6 +207,8 @@ const explorerTx = computed(() => {
         <p v-if="rotationOwner" class="mt-4 break-all" role="status">{{ wrongRotationOwner ? t('请在 Keplr 切换到要轮换密钥的账户：','Select this account in Keplr to rotate its signing key:') + ' ' + rotationOwner : snapshot && !policy ? t('此账户尚未注册 PQC 密钥，注册后才能轮换。','Register this account’s PQC keys before rotating.') : t('选择「轮换签名密钥」，然后在插件中保存新密钥的备份。','Choose Rotate signing key, then save the new backup in PQC Signer.') }}</p>
         <p v-if="error" class="mt-5 text-error">{{ error }}</p>
         <p v-if="snapshot" class="mt-3 text-sm opacity-60">vota-testnet · {{ t('区块','Block') }} {{ snapshot.height }}</p>
+        <p v-if="snapshot && !pendingChange" class="mt-2 text-sm">{{ snapshot.slhEnabled ? t('当前链支持 ML-DSA-65 和 SLH-DSA-SHA2-128s。','Available on this chain: ML-DSA-65 and SLH-DSA-SHA2-128s.') : t('当前链尚未启用 SLH-DSA，可使用 ML-DSA-65。','SLH-DSA is not enabled on this chain. ML-DSA-65 is available.') }}</p>
+        <p v-if="snapshot && !policy" class="mt-2 text-sm">{{ t('请保存签名密钥备份。仅剩恢复备份时，需要使用 dorad 命令行工具和原钱包签名来恢复。','Keep your signing backup. Recovery with only the recovery backup requires dorad and the original wallet signature.') }}</p>
         <p v-if="keysPaused" class="mt-4 text-warning">{{ paused ? t('PQC 交易已暂停，仍可取消待生效的恢复。','PQC transactions paused. Pending recovery can still be cancelled.') : t('新密钥注册与轮换已暂停。','Key registration and rotation are paused.') }}</p>
         <section v-if="recovering" class="mt-5 rounded-xl border border-warning p-5 space-y-3">
           <h3 class="font-semibold text-lg">{{ t('签名密钥恢复中','Signing key recovery pending') }}</h3>
@@ -206,6 +218,10 @@ const explorerTx = computed(() => {
             <div><dt class="text-sm opacity-70">{{ t('可取消的剩余区块数','Blocks left to cancel') }}</dt><dd class="font-mono">{{ blocksLeft?.toString() ?? '—' }}</dd></div>
           </dl>
           <p v-if="blocksLeft?.toString() === '0'">{{ t('已过取消截止高度，请刷新状态。','The cancellation window has closed. Refresh the status.') }}</p>
+          <div v-else-if="waitingWindow" role="status">
+            <p v-if="!waitingWindow.overlap" class="text-warning">{{ t('等待旧交易过期将错过取消窗口，请立即查询原交易回执。', 'There is no time to cancel after expiry. Check the original receipt now.') }}</p>
+            <p>{{ t('若仍未查到回执，最早可在区块 ' + waitingWindow.reviewHeight + ' 复核。取消交易最晚须在区块 ' + waitingWindow.lastInclusionHeight + ' 入链。', 'Without a receipt, the earliest review is at block ' + waitingWindow.reviewHeight + '. Cancellation must be included by block ' + waitingWindow.lastInclusionHeight + '.') }}</p>
+          </div>
           <template v-else-if="canCancel">
             <p v-if="cancellableHash" class="text-warning">{{ t('旧交易已过期，序号已使用，结果仍未知。取消恢复需单独签名，旧交易不会重发。','An expired transaction used an earlier sequence. Its result is unknown. Cancellation requires new approvals and will not resend it.') }}</p>
             <p>{{ t('如果不是你发起的恢复，请立即取消。交易必须在生效区块之前上链。','Cancel immediately if you did not request this change. The transaction must be included before activation.') }}</p>

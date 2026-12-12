@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/modules/[chain]/pqcauth/index.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-const code = ts.transpileModule(source + '\nexports.page={unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const code = ts.transpileModule(source + '\nexports.page={waitingWindow,unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
   let unmount,watchSnapshot,timer;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
   const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(source,cb){if(typeof source!=='function')watchSnapshot=cb;},document:{hidden:false},setTimeout(fn){timer=fn;},clearTimeout(){timer=null;},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
@@ -140,4 +140,38 @@ test('checking an archived receipt preserves the current transaction and respect
   assert.equal(page.unresolved.value.length,0);
   change=true;await page.checkArchived(hash);
   assert.equal(page.historyResult.value,'');
+});
+
+test('new-account upgrade guidance is shown without a transaction approval',async()=>{
+  const {page,calls}=fixture({connect:async()=>{throw Object.assign(Error('plugin'),{code:'SIGNER_UPDATE_REQUIRED'});}});
+  await page.connect();
+  assert.equal(page.connectionState.value,'error');
+  assert.match(page.connectionMessage.value,/Update PQC Signer and reload/);
+  assert.equal(calls.length,1);
+});
+
+test('a short window warning cannot itself permit a cancellation and clears on a new snapshot',async()=>{
+  const f=fixture(),{page,context}=f;
+  const prior={txhash:'A'.repeat(64)},timing={reviewHeight:'9007199254740995',lastInclusionHeight:'9007199254740995',overlap:false};
+  page.snapshot.value=recovery();
+  context.getPqc=async()=>({pending:()=>prior,unresolved:()=>[],canCancelPastPending:()=>false,cancellationWindow:()=>timing,refresh:async()=>recovery()});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});await f.poll();
+  assert.equal(page.waitingWindow.value,timing);
+  assert.equal(page.canCancel.value,false);
+  await page.manage('cancelRecovery');
+  context.getPqc=async()=>({pending:()=>null,unresolved:()=>[],refresh:async()=>recovery()});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});await f.poll();
+  assert.equal(page.waitingWindow.value,null);
+  assert.equal(page.canCancel.value,true);
+});
+
+test('missing archived receipt differs from an unavailable service and both preserve the hash',async()=>{
+  const {page,context}=fixture(),hash='B'.repeat(64);
+  const items=[{txhash:hash}];page.unresolved.value=items;
+  for(const offline of [false,true]){
+    context.getPqc=async()=>({unresolved:()=>items,settleArchived:async()=>{if(offline)throw Error('offline');return null;}});
+    await page.checkArchived(hash);
+    assert.match(page.historyResult.value,offline?/Could not verify/:/No receipt yet/);
+    assert.equal(page.unresolved.value[0].txhash,hash);
+  }
 });
