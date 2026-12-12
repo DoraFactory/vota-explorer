@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/modules/[chain]/pqcauth/index.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-const code = ts.transpileModule(source + '\nexports.page={snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const code = ts.transpileModule(source + '\nexports.page={unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
   let unmount,watchSnapshot,timer;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
   const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(source,cb){if(typeof source!=='function')watchSnapshot=cb;},document:{hidden:false},setTimeout(fn){timer=fn;},clearTimeout(){timer=null;},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
@@ -15,7 +15,7 @@ function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner
 }
 test('page detects the plugin without an account and exposes success or failure inline',async()=>{
   for(const fail of [false,true]){
-    const f=fixture({detect:async()=>{if(fail)throw Error('unavailable');}});f.wallet.currentAddress='';
+    const f=fixture({detect:async()=>{if(fail)throw Error('unavailable');return true;}});f.wallet.currentAddress='';
     await f.page.checkPlugin();assert.equal(f.page.pluginState.value,fail?'error':'ready');assert.deepEqual(f.calls,['ping']);
     assert.equal(f.page.connectionState.value,'idle');
   }
@@ -119,4 +119,25 @@ test('an expired transaction permits only cancellation after the SDK checks its 
   page.pending.value=prior;
   context.runPqc=fn=>fn({manage:(_kind,_owner,guard)=>{guard();f.unmount();assert.throws(guard,/page closed/);}});
   await page.manage('cancelRecovery');
+});
+
+test('older protocol-compatible builds get a specific upgrade prompt',async()=>{
+  const {page}=fixture({detect:async()=>false});await page.checkPlugin();
+  assert.equal(page.pluginState.value,'update');
+});
+test('checking an archived receipt preserves the current transaction and respects account changes',async()=>{
+  const {page,context,wallet}=fixture(),hash='A'.repeat(64);
+  page.pending.value={txhash:'B'.repeat(64)};
+  page.unresolved.value=[{txhash:hash}];
+  let change=false;
+  context.getPqc=async()=>({unresolved:()=>[],settleArchived:async(owner,h,guard)=>{
+    assert.equal(owner,'owner');assert.equal(h,hash);if(change)wallet.currentAddress='other';
+    guard();return {txhash:hash,state:'confirmed'};
+  }});
+  await page.checkArchived(hash);
+  assert.match(page.historyResult.value,/Confirmed/);
+  assert.equal(page.pending.value.txhash,'B'.repeat(64));
+  assert.equal(page.unresolved.value.length,0);
+  change=true;await page.checkArchived(hash);
+  assert.equal(page.historyResult.value,'');
 });

@@ -14,6 +14,7 @@ function fixture(fail=false){
     window:{fetch(){},addEventListener(name,callback){events[name]=callback;}},useBlockchain:()=>chain,useWalletStore:()=>wallet,
     loadSdk:async()=>({SignerChain:class{},ExplorerCoordinator:class{
       constructor(options){this.options=options;this.signer={request:async method=>{calls.push(method);if(fail)throw Error('Plugin unavailable');return {version:1};}};}
+      async checkSigner(){await this.signer.request('ping');return true;}
       async connect(owner){calls.push(['connect',owner]);this.options.progress('connect');states.push(ctx.exports.pqc.visible);if(fail)throw Error('Select the connected software Keplr account before continuing');return {owner};}
       async execute(){this.options.progress('pqc');states.push(ctx.exports.pqc.visible);if(fail)throw Error('User rejected');return {tx_response:{height:'10',code:0}};}
       async settle(owner,hash){settled.push([owner,hash]);}

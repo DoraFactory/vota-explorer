@@ -25,6 +25,8 @@ const pendingChange = computed(() => !!policy.value && (policy.value.pending_eff
 const required = computed(() => !!snapshot.value && (policy.value?.self_enforced || snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED' || (snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED' && !!policy.value)));
 const pending = ref<any>(null);
 const cancellableHash = ref('');
+const historyResult = ref('');
+const checkingHash = ref('');
 const unresolved = ref<Array<{ txhash: string }>>([]);
 const pause = computed(() => snapshot.value?.params?.effective_emergency_mode);
 const paused = computed(() => pause.value === 'EMERGENCY_MODE_PAUSE_PQC_TRANSACTIONS');
@@ -101,7 +103,7 @@ watch(snapshot, (state, _, cleanup) => {
 });
 const connectionState = ref<'idle'|'connecting'|'connected'|'error'>('idle'), connectionError = ref('');
 let connectionVersion = 0, mounted = true;
-watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { connectionVersion++; connectionState.value = 'idle'; connectionError.value = ''; }, { flush: 'sync' });
+watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { connectionVersion++; checkingHash.value = ''; historyResult.value = ''; connectionState.value = 'idle'; connectionError.value = ''; }, { flush: 'sync' });
 const connectionMessage = computed(() => {
   if (connectionState.value === 'connecting') return t('正在读取 Keplr 当前账户，请按钱包提示授权，然后在 PQC 插件中确认连接。此步骤不签署交易。', 'Reading the current Keplr account. Follow the wallet prompts, then approve the connection in PQC Signer. No transaction is signed.');
   if (connectionState.value === 'connected') return t('账户已连接到 PQC 签名器。', 'Account connected to PQC Signer.');
@@ -147,12 +149,34 @@ async function openTransfer() {
   }
   if (!toggle.checked) toggle.click();
 }
-const pluginState = ref<'idle'|'checking'|'ready'|'error'>('idle');
+async function checkArchived(hash: string) {
+  if (checkingHash.value || pqc.busy) return;
+  const owner = wallet.currentAddress, revision = pqc.revision;
+  const current = () => mounted && wallet.currentAddress === owner && pqc.revision === revision;
+  checkingHash.value = hash;
+  historyResult.value = '';
+  try {
+    const client = await getPqc();
+    if (!current()) return;
+    const receipt = await client.settleArchived(owner, hash, () => {
+      if (!current()) throw Error('Account changed or page closed.');
+    });
+    if (!current()) return;
+    unresolved.value = client.unresolved(owner);
+    historyResult.value = hash + ' · ' + (!receipt ? t('暂未查到回执', 'Receipt unavailable') :
+      receipt.state === 'confirmed' ? t('已确认', 'Confirmed') : t('链上执行失败', 'Failed on chain'));
+  } catch {
+    if (current()) historyResult.value = t('无法核对回执，已保留原记录。','Could not verify the receipt. The record was retained.');
+  } finally {
+    if (current()) checkingHash.value = '';
+  }
+}
+const pluginState = ref<'idle'|'checking'|'ready'|'update'|'error'>('idle');
 let pluginVersion = 0;
 async function checkPlugin() {
   if (pluginState.value === 'checking') return;
   const v = ++pluginVersion; pluginState.value = 'checking';
-  try { await checkPqcSigner(); if (mounted && v === pluginVersion) pluginState.value = 'ready'; }
+  try { const current = await checkPqcSigner(); if (mounted && v === pluginVersion) pluginState.value = current ? 'ready' : 'update'; }
   catch { if (mounted && v === pluginVersion) pluginState.value = 'error'; }
 }
 onUnmounted(() => { mounted = false; version++; connectionVersion++; pluginVersion++; });
@@ -206,8 +230,12 @@ const explorerTx = computed(() => {
       </section>
       <section v-if="unresolved.length" class="rounded-xl border p-4">
         <h2>{{ t('历史交易结果未知，请勿重新发送','Unresolved transactions · Do not resend') }}</h2>
-        <router-link v-for="r in unresolved" :key="r.txhash" class="block break-all font-mono link" :to="'/doravotatestnet/tx/' + r.txhash">{{ r.txhash }}</router-link>
+        <div v-for="r in unresolved" :key="r.txhash" class="mt-3 flex flex-wrap items-center gap-3">
+          <router-link class="break-all font-mono link" :to="'/doravotatestnet/tx/' + r.txhash">{{ r.txhash }}</router-link>
+          <button class="btn btn-sm" :disabled="!!checkingHash || pqc.busy" @click="checkArchived(r.txhash)">{{ t('查询结果','Check result') }}</button>
+        </div>
       </section>
+      <p v-if="historyResult" role="status" class="break-all">{{ historyResult }}</p>
       <section v-if="pending || pqc.receipt" class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">
         <h2 class="text-xl font-semibold">{{ pending ? t('等待交易结果','Transaction pending') : t('最近的交易','Latest transaction') }}</h2>
         <p class="font-mono text-sm break-all my-4">{{ pending?.txhash || pqc.receipt?.txhash }}</p>
@@ -221,7 +249,7 @@ const explorerTx = computed(() => {
       <section class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">
         <div class="flex flex-wrap gap-4 items-center mb-6">
           <button class="btn btn-outline btn-sm" :disabled="pluginState === 'checking'" @click="checkPlugin">{{ pluginState === 'checking' ? t('正在检测…','Checking…') : t('检测 PQC 插件','Check PQC extension') }}</button>
-          <span role="status" aria-live="polite" class="text-sm" :class="pluginState === 'ready' ? 'text-success' : pluginState === 'error' ? 'text-error' : ''">{{ pluginState === 'ready' ? t('已检测到 Dora PQC Signer','Dora PQC Signer detected') : pluginState === 'checking' ? t('正在检测插件，无需连接钱包。','Checking the extension. No wallet connection needed.') : pluginState === 'error' ? t('插件未响应，请确认已安装或启用，刷新页面后重试。','The extension did not respond. Check that it is installed and enabled, then reload and retry.') : t('仅检测插件是否可用，不会唤起 Keplr。','Checks extension availability only. Does not open Keplr.') }}</span>
+          <span role="status" aria-live="polite" class="text-sm" :class="pluginState === 'ready' ? 'text-success' : pluginState === 'error' ? 'text-error' : pluginState === 'update' ? 'text-warning' : ''">{{ pluginState === 'update' ? t('请更新 PQC Signer，以支持加密备份和暂停期间取消恢复。','Update PQC Signer for encrypted backups and cancellation during a pause.') : pluginState === 'ready' ? t('已检测到 Dora PQC Signer','Dora PQC Signer detected') : pluginState === 'checking' ? t('正在检测插件，无需连接钱包。','Checking the extension. No wallet connection needed.') : pluginState === 'error' ? t('插件未响应，请确认已安装或启用，刷新页面后重试。','The extension did not respond. Check that it is installed and enabled, then reload and retry.') : t('仅检测插件是否可用，不会唤起 Keplr。','Checks extension availability only. Does not open Keplr.') }}</span>
         </div>
         <h2 class="text-xl font-semibold">{{ t('如何使用','How it works') }}</h2>
         <ol class="list-decimal ml-5 mt-5 space-y-4 opacity-80"><li>{{ t('连接 Keplr。普通账户可以继续正常转账，不需要安装 PQC 插件。','Connect Keplr. Ordinary accounts can continue transferring without the PQC extension.') }}</li><li>{{ t('要开启保护，请连接 Dora PQC Signer，在插件中创建或导入密钥、保存并核对备份。','To enable protection, connect Dora PQC Signer. Create or import keys and check backups inside the extension.') }}</li><li>{{ t('注册时先在插件核对，再到 Keplr 确认。保护生效后，转账和质押会自动唤起两次确认。','Review registration in the signer, then confirm in Keplr. Once active, transfers and delegation automatically request both approvals.') }}</li></ol>
