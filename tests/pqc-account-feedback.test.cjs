@@ -4,14 +4,14 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/modules/[chain]/pqcauth/index.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-const code = ts.transpileModule(source + '\nexports.page={manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const code = ts.transpileModule(source + '\nexports.page={snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
-  let unmount;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
-  const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(){},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
+  let unmount,watchSnapshot,timer;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
+  const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(source,cb){if(typeof source!=='function')watchSnapshot=cb;},document:{hidden:false},setTimeout(fn){timer=fn;},clearTimeout(){timer=null;},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
     useRoute:()=>({query:{rotateFor}}),useI18n:()=>({locale:{value:'en'}}),useWalletStore:()=>wallet,useBlockchain:()=>({chainName:'doravotatestnet'}),useTxDialog:()=>({}),
     pqc:{busy:false,revision:0,receipt:null},getPqc:()=>assert.fail('Unexpected account refresh'),runPqc:()=>assert.fail('No transaction UI for detection or connection'),
     checkPqcSigner:()=>{calls.push('ping');return detect();},connectPqc:(owner,guard)=>{calls.push(['connect',owner]);return connect(owner,guard);}};
-  vm.runInNewContext(code,context);return {page:context.exports.page,calls,wallet,unmount:()=>unmount()};
+  vm.runInNewContext(code,context);return {page:context.exports.page,calls,wallet,context,watchSnapshot,poll:()=>timer(),unmount:()=>unmount()};
 }
 test('page detects the plugin without an account and exposes success or failure inline',async()=>{
   for(const fail of [false,true]){
@@ -45,4 +45,60 @@ test('rotation link never starts a transaction for a different selected wallet',
   assert.deepEqual(f.calls,[]);
   f.wallet.currentAddress='another-owner';
   assert.equal(f.page.wrongRotationOwner.value,false);
+});
+
+function recovery(height='9007199254740993'){
+  return {height,policy:{
+    active_signing_key:{key_id:'1',inactive_from_height:'9007199254740996'},
+    policy:{owner:'owner',pending_change_kind:'POLICY_CHANGE_KIND_RECOVER_SIGNING',
+      pending_effective_height:'9007199254740996',pending_signing_key_id:'3',
+      policy_version:'1',pending_policy_version:'2'}
+  }};
+}
+test('only active recovery can be cancelled, strictly before activation, without a pending broadcast',async()=>{
+  const {page,context}=fixture();
+  const state=recovery();
+  page.snapshot.value=state;
+  assert.equal(page.blocksLeft.value,2n);
+  assert.equal(page.canCancel.value,true);
+  await page.manage('rotate');
+  for(const height of ['9007199254740995','9007199254740996','invalid',9007199254740993]){
+    page.snapshot.value=recovery(height);
+    assert.equal(page.canCancel.value,false);
+    await page.manage('cancelRecovery');
+  }
+  for(const patch of [{owner:'other'},{pending_change_kind:'POLICY_CHANGE_KIND_ROTATE_SIGNING'},
+    {pending_signing_key_id:'1'},{pending_policy_version:'3'},{pending_effective_height:'9007199254740998'}]){
+    page.snapshot.value=recovery();
+    Object.assign(page.snapshot.value.policy.policy,patch);
+    assert.equal(page.canCancel.value,false);
+    await page.manage('cancelRecovery');
+  }
+  page.snapshot.value=recovery('9007199254740994');
+  page.pending.value={txhash:'unresolved'};
+  await page.manage('cancelRecovery');
+  page.pending.value=null;
+  assert.equal(page.blocksLeft.value,1n);
+  const calls=[];
+  context.runPqc=fn=>fn({manage:(...args)=>calls.push(args)});
+  context.assertSelectedKeplrAccount=async()=>{};
+  context.window={};
+  context.getPqc=async()=>({pending:()=>null,refresh:async()=>state});
+  await page.manage('cancelRecovery');
+  assert.deepEqual(calls,[['cancelRecovery','owner']]);
+});
+test('recovery polling expires the cancel action and ignores replies after leaving the page',async()=>{
+  const f=fixture(),{page,context}=f;
+  page.snapshot.value=recovery();
+  context.getPqc=async()=>({pending:()=>null,refresh:async()=>recovery('9007199254740995')});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});
+  await f.poll();
+  assert.equal(page.blocksLeft.value,0n);
+  assert.equal(page.canCancel.value,false);
+  page.snapshot.value=recovery();
+  f.watchSnapshot(page.snapshot.value,null,()=>{});
+  const result=f.poll();
+  f.unmount();
+  await result;
+  assert.equal(page.blocksLeft.value,2n);
 });

@@ -15,9 +15,35 @@ const route = useRoute();
 const rotationOwner = computed(() => typeof route.query.rotateFor === 'string' ? route.query.rotateFor : '');
 const wrongRotationOwner = computed(() => !!rotationOwner.value && rotationOwner.value !== wallet.currentAddress);
 const policy = computed(() => snapshot.value?.policy?.policy);
-const pendingChange = computed(() => !!policy.value && BigInt(policy.value.pending_effective_height || '0') > 0n);
+function blockNumber(value: unknown): bigint {
+  if (typeof value !== 'string' || !/^(0|[1-9][0-9]{0,19})$/.test(value)) throw Error('Invalid recovery status');
+  const n = BigInt(value);
+  if (n > BigInt('18446744073709551615')) throw Error('Invalid recovery status');
+  return n;
+}
+const pendingChange = computed(() => !!policy.value && (policy.value.pending_effective_height ?? '0') !== '0');
 const required = computed(() => !!snapshot.value && (policy.value?.self_enforced || snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED' || (snapshot.value.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_REQUIRED_FOR_REGISTERED' && !!policy.value)));
 const pending = ref<any>(null);
+const recovering = computed(() => pendingChange.value &&
+  policy.value.pending_change_kind === 'POLICY_CHANGE_KIND_RECOVER_SIGNING');
+// The first possible inclusion height is tip + 1 and activation is exclusive.
+const blocksLeft = computed(() => {
+  if (!recovering.value) return BigInt(0);
+  try {
+    const left = blockNumber(policy.value.pending_effective_height) - blockNumber(snapshot.value.height) - BigInt(1);
+    return left > BigInt(0) ? left : BigInt(0);
+  } catch { return null; }
+});
+const canCancel = computed(() => {
+  if (!recovering.value || pending.value || loading.value || !blocksLeft.value) return false;
+  const p = policy.value, active = snapshot.value.policy.active_signing_key;
+  try {
+    return !!active && p.owner === wallet.currentAddress &&
+      active.inactive_from_height === p.pending_effective_height &&
+      blockNumber(p.pending_signing_key_id) > blockNumber(active.key_id) &&
+      blockNumber(p.pending_policy_version) === blockNumber(p.policy_version) + BigInt(1);
+  } catch { return false; }
+});
 const heading = computed(() => !wallet.currentAddress ? t('连接钱包，查看保护状态','Connect your wallet to check protection') : loading.value ? t('正在查询保护状态','Checking protection') : !snapshot.value ? t('保护状态暂不可用','Protection status unavailable') : pendingChange.value ? t('保护变更等待生效','Protection change awaiting activation') : !policy.value ? t('尚未注册 PQC 保护','PQC protection is not registered') : required.value ? t('PQC 保护已开启','PQC protection is active') : t('保护已关闭，密钥注册保留','Protection is off; registered keys are retained'));
 let version = 0;
 async function refresh() {
@@ -39,6 +65,28 @@ async function refresh() {
   finally { if (v === version) loading.value = false; }
 }
 watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], refresh, { immediate: true });
+// Refresh only while recovery is pending. Never send a transaction on a timer.
+watch(snapshot, (state, _, cleanup) => {
+  if (!recovering.value || pending.value) return;
+  const v = version, owner = wallet.currentAddress;
+  const poll = async () => {
+    if (v !== version || snapshot.value !== state) return;
+    if (pqc.busy || document.hidden) { timer = setTimeout(poll, 5000); return; }
+    try {
+      const client = await getPqc();
+      if (v !== version) return;
+      if (pqc.busy) { timer = setTimeout(poll, 5000); return; }
+      const next = await client.refresh(owner);
+      if (v !== version) return;
+      pending.value = client.pending(owner);
+      snapshot.value = next;
+    } catch (e: any) {
+      if (v === version) { snapshot.value = null; error.value = e.message; }
+    }
+  };
+  let timer = setTimeout(poll, 5000);
+  cleanup(() => clearTimeout(timer));
+});
 const connectionState = ref<'idle'|'connecting'|'connected'|'error'>('idle'), connectionError = ref('');
 let connectionVersion = 0, mounted = true;
 watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { connectionVersion++; connectionState.value = 'idle'; connectionError.value = ''; }, { flush: 'sync' });
@@ -62,6 +110,7 @@ async function connect() {
   catch (e: any) { if (mounted && v === connectionVersion) { connectionError.value = e.message || String(e); connectionState.value = 'error'; } }
 }
 async function manage(kind: string) {
+  if (pqc.busy || pending.value || (kind === 'cancelRecovery' ? !canCancel.value : pendingChange.value)) return;
   if (kind === 'rotate' && wrongRotationOwner.value) return;
   if (wallet.connectedWallet?.wallet !== 'Keplr') {
     error.value = t('请先连接 Keplr 钱包。','Connect Keplr before using the PQC signer.');
@@ -102,7 +151,7 @@ const explorerTx = computed(() => {
 </script>
 <template>
   <div class="max-w-5xl mx-auto space-y-6">
-    <div><h1 class="text-3xl font-bold">PQCAuth</h1><p class="mt-3 opacity-70">{{ t('为你的账户增加 PQC 签名保护。密钥由 PQC 签名器插件保管。','Add PQC signing protection to your account. PQC keys stay in the signer extension.') }}</p></div>
+    <div><h1 class="text-3xl font-bold">PQCAuth</h1><p class="mt-3 opacity-70">{{ t('使用 PQC 签名器签署交易，请将恢复密钥离线保管。','Sign transactions with PQC Signer. Keep your recovery key offline.') }}</p></div>
     <div v-if="!supported" class="alert">{{ t('本地联调仅支持 Dora Vota 测试网。','This local integration supports the Dora Vota testnet only.') }}</div>
     <template v-else>
       <section class="bg-base-100 dark:bg-gray-800 rounded-2xl p-7 border border-gray-200 dark:border-gray-700">
@@ -112,7 +161,24 @@ const explorerTx = computed(() => {
         <p v-if="rotationOwner" class="mt-4 break-all" role="status">{{ wrongRotationOwner ? t('请在 Keplr 切换到要轮换密钥的账户：','Select this account in Keplr to rotate its signing key:') + ' ' + rotationOwner : snapshot && !policy ? t('此账户尚未注册 PQC 密钥，注册后才能轮换。','Register this account’s PQC keys before rotating.') : t('选择「轮换签名密钥」，然后在插件中保存新密钥的备份。','Choose Rotate signing key, then save the new backup in PQC Signer.') }}</p>
         <p v-if="error" class="mt-5 text-error">{{ error }}</p>
         <p v-if="snapshot" class="mt-3 text-sm opacity-60">vota-testnet · {{ t('区块','Block') }} {{ snapshot.height }}</p>
-        <p v-if="pendingChange" class="mt-5">{{ t('链上变更尚未生效，请稍后刷新。','The chain change is not active yet. Refresh shortly.') }}</p>
+        <section v-if="recovering" class="mt-5 rounded-xl border border-warning p-5 space-y-3">
+          <h3 class="font-semibold text-lg">{{ t('签名密钥恢复中','Signing key recovery pending') }}</h3>
+          <dl class="grid gap-3 sm:grid-cols-3">
+            <div><dt class="text-sm opacity-70">{{ t('新签名密钥 ID','New signing key ID') }}</dt><dd class="font-mono">{{ policy.pending_signing_key_id }}</dd></div>
+            <div><dt class="text-sm opacity-70">{{ t('生效区块','Activation block') }}</dt><dd class="font-mono">{{ policy.pending_effective_height }}</dd></div>
+            <div><dt class="text-sm opacity-70">{{ t('可取消的剩余区块数','Blocks left to cancel') }}</dt><dd class="font-mono">{{ blocksLeft?.toString() ?? '—' }}</dd></div>
+          </dl>
+          <p v-if="blocksLeft?.toString() === '0'">{{ t('已过取消截止高度，请刷新状态。','The cancellation window has closed. Refresh the status.') }}</p>
+          <template v-else-if="canCancel">
+            <p>{{ t('如果不是你发起的恢复，请立即取消。交易必须在生效区块之前上链。','Cancel immediately if you did not request this change. The transaction must be included before activation.') }}</p>
+            <div class="flex flex-wrap gap-3">
+              <button class="btn btn-warning" :disabled="pqc.busy" @click="manage('cancelRecovery')">{{ t('取消恢复','Cancel recovery') }}</button>
+              <button class="btn btn-outline" :disabled="pqc.busy" @click="connect">{{ t('连接 PQC 签名器','Connect PQC Signer') }}</button>
+            </div>
+          </template>
+          <p v-else-if="!pending">{{ t('无法核对恢复状态，请刷新后重试。','Unable to confirm the recovery details. Refresh and retry.') }}</p>
+        </section>
+        <p v-else-if="pendingChange" class="mt-5">{{ t('链上变更尚未生效，请稍后刷新。','The chain change is not active yet. Refresh shortly.') }}</p>
         <div v-if="wallet.currentAddress && snapshot && !pendingChange && !pending" class="mt-6 flex flex-wrap gap-3">
           <button class="btn btn-outline" :disabled="pqc.busy" @click="connect">{{ connectionState === 'connecting' ? t('正在连接…','Connecting…') : t('连接 PQC 签名器','Connect PQC Signer') }}</button>
           <button v-if="!policy" class="btn btn-primary" :disabled="pqc.busy" @click="manage('register')">{{ t('开启 PQC 保护','Enable PQC protection') }}</button>
