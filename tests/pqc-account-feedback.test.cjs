@@ -83,14 +83,17 @@ test('only active recovery can be cancelled, strictly before activation, without
   context.runPqc=fn=>fn({manage:(...args)=>calls.push(args)});
   context.assertSelectedKeplrAccount=async()=>{};
   context.window={};
-  context.getPqc=async()=>({pending:()=>null,refresh:async()=>state});
+  context.getPqc=async()=>({pending:()=>null,unresolved:()=>[],refresh:async()=>state});
   await page.manage('cancelRecovery');
-  assert.deepEqual(calls,[['cancelRecovery','owner']]);
+  assert.deepEqual(calls.map(c=>c.slice(0,2)),[['cancelRecovery','owner']]);
+  assert.doesNotThrow(calls[0][2]);
+  context.pqc.revision++;
+  assert.throws(calls[0][2], /Account changed/);
 });
 test('recovery polling expires the cancel action and ignores replies after leaving the page',async()=>{
   const f=fixture(),{page,context}=f;
   page.snapshot.value=recovery();
-  context.getPqc=async()=>({pending:()=>null,refresh:async()=>recovery('9007199254740995')});
+  context.getPqc=async()=>({pending:()=>null,unresolved:()=>[],refresh:async()=>recovery('9007199254740995')});
   f.watchSnapshot(page.snapshot.value,null,()=>{});
   await f.poll();
   assert.equal(page.blocksLeft.value,0n);
@@ -101,4 +104,19 @@ test('recovery polling expires the cancel action and ignores replies after leavi
   f.unmount();
   await result;
   assert.equal(page.blocksLeft.value,2n);
+});
+test('an expired transaction permits only cancellation after the SDK checks its specific hash',async()=>{
+  const f=fixture(),{page,context}=f;
+  page.snapshot.value=recovery();
+  const prior={txhash:'A'.repeat(64)};
+  context.getPqc=async()=>({pending:()=>prior,unresolved:()=>[],canCancelPastPending:()=>true,refresh:async()=>recovery()});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});
+  await f.poll();
+  assert.equal(page.canCancel.value,true);
+  await page.manage('rotate');
+  page.pending.value={txhash:'B'.repeat(64)};
+  assert.equal(page.canCancel.value,false);
+  page.pending.value=prior;
+  context.runPqc=fn=>fn({manage:(_kind,_owner,guard)=>{guard();f.unmount();assert.throws(guard,/page closed/);}});
+  await page.manage('cancelRecovery');
 });

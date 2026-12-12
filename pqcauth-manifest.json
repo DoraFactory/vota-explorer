@@ -2,9 +2,9 @@
   "description": "Pinned testnet SDK with SLH-DSA and pending recovery cancellation for the Chrome Web Store signer.",
   "source_repository": "https://github.com/DoraFactory/pqcauth-client",
   "files": {
-    "explorer.js": "95f9b8330052ba4759b41ad324d75e7c5a927f79a692d171ed7dcd81304ee915",
-    "explorer.d.ts": "d5c61262fcf6914ce6210be81e5be1f6b5781f26bcec0e04aae2259ab95a0c89"
+    "explorer.js": "2668ace59d0b0b976c658cef477928ffd172ef188230d8f4e80ee9979c918e37",
+    "explorer.d.ts": "3576afd8140b8e6ba054b1e8111ad8f16a2fbb67b35cf48b0b73cc0ccffbb631"
   },
-  "source_commit": "9c6c61445ac168ed1e5d57036b2439500c93a2ed",
+  "source_commit": "e3b16add4dcaf29bfea07b5c4585a45ccf75d733",
   "lock_sha256": "203c0ddfc3272ec2d4f13073ec43259318803b7d30d2bb8561cc45bd076118ec"
 }
