@@ -3,7 +3,6 @@ import { useBlockchain } from '@/stores';
 import { decodeTxRaw, type DecodedTxRaw } from '@cosmjs/proto-signing';
 import dayjs from 'dayjs';
 import type { Block } from '@/types';
-import { initialBlocks } from '@/libs/blockFeed';
 import { hashTx } from '@/libs';
 import { fromBase64 } from '@cosmjs/encoding';
 
@@ -67,16 +66,14 @@ export const useBaseStore = defineStore('baseStore', {
     },
     actions: {
         async initial() {
-            this.fetchLatest(true).catch(() => undefined);
+            this.fetchLatest().catch(() => undefined);
         },
         async clearRecentBlocks() {
             this.recents = [];
         },
-        async fetchLatest(initial = false) {
+        async fetchLatest() {
             const client = this.blockchain.rpc;
-            const rpc = this.blockchain.current?.endpoints?.rpc?.[0]?.address;
-            const home = initial && client && rpc ? await initialBlocks(client.endpoint, rpc) : undefined;
-            const latest = home?.tip ?? await client?.getBaseBlockLatest();
+            const latest = await client?.getBaseBlockLatest();
             if (client !== this.blockchain.rpc) return this.latest;
             // Initialization can run before the endpoint is ready. Keep the
             // previous valid block instead of replacing it with undefined.

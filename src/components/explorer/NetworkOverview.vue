@@ -23,8 +23,9 @@ const ratio = computed(() => {
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const metrics = computed(() => {
   const block = base.latest?.block;
+  const height = block?.header.height ?? blocks.value[0]?.header.height;
   return [
-    { name: 'height', icon: 'layers', value: block ? Number(block.header.height).toLocaleString('en-US') : null },
+    { name: 'height', icon: 'layers', value: height ? Number(height).toLocaleString('en-US') : null },
     { name: 'time', icon: 'clock', value: interval.value, unit: 's' },
     { name: 'validators', icon: 'nodes', value: block?.last_commit?.signatures?.length },
     { name: 'bonded', icon: 'lock', value: bonded.value ? compact.format(Number(bonded.value) / 1e18) : null },

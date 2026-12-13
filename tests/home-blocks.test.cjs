@@ -6,14 +6,15 @@ const { transformSync } = require('esbuild');
 
 const rest = 'https://vota-testnet-rest.dorafactory.org';
 const rpc = 'https://vota-testnet-rpc.dorafactory.org';
-function tip() {
-  return {
-    block_id: { hash: 'tip' },
-    block: {
-      header: { height: '32', chain_id: 'vota-testnet', time: new Date().toISOString() },
-      data: { txs: [] }, last_commit: { signatures: [] },
+function sample() {
+  const hash = n => Buffer.alloc(32, n).toString('hex');
+  return Array.from({length: 6}, (_, i) => ({
+    header: {
+      height: String(32 - i), chain_id: 'vota-testnet', time: new Date(Date.now() - i * 6000).toISOString(),
+      proposer_address: 'BA'.repeat(20), last_block_id: {hash: hash(31 - i)},
     },
-  };
+    block_id: {hash: hash(32 - i)}, num_txs: String(i),
+  }));
 }
 
 async function request(method = 'GET') {
@@ -26,47 +27,55 @@ async function request(method = 'GET') {
   return res;
 }
 
-test('simultaneous arrivals share the same fixed read-only upstreams, without caching duplicate SDK payloads', async t => {
-  const latest = tip();
+test('simultaneous arrivals share one fixed public query with compact output', async t => {
+  const metas = sample();
   const calls = t.mock.method(global, 'fetch', async url => {
-    if (url === rpc + '/blockchain') return Response.json({ result: { block_metas: [1, 2] } });
-    assert.equal(url, rest + '/cosmos/base/tendermint/v1beta1/blocks/latest');
-    return Response.json({ ...latest, sdk_block: 'extra' });
+    assert.equal(url, rpc + '/blockchain');
+    return Response.json({ result: { block_metas: metas.map(m => ({...m, extra:'ignored'})) } });
   });
   assert.equal((await request('POST')).statusCode, 405);
   const a = request(), b = request();
-  assert.equal(calls.mock.callCount(), 2);
-  assert.deepEqual((await a).data, { tip: latest, metas: [1, 2] });
-  assert.match((await b).headers['Cache-Control'], /s-maxage=1,/);
+  assert.equal(calls.mock.callCount(), 1);
+  assert.deepEqual((await a).data, { metas });
+  assert.match((await b).headers['Cache-Control'], /s-maxage=2,/);
   await request();
-  assert.equal(calls.mock.callCount(), 4);
+  assert.equal(calls.mock.callCount(), 2);
 });
 
-test('missing RPC history still delivers a valid tip, invalid REST results are never cached', async t => {
-  let latest = tip();
-  t.mock.method(global, 'fetch', async url =>
-    url.startsWith(rpc) ? Response.error() : Response.json(latest));
-  assert.deepEqual((await request()).data, { tip: latest, metas: [] });
-  for (const invalid of [{ chain_id: 'other' }, { time: 'invalid' }, { time: new Date(Date.now() - 30000).toISOString() }, { height: '-1' }]) {
-    latest = tip();
-    Object.assign(latest.block.header, invalid);
+test('wrong network, unavailable, incomplete and stale results are never cached', async t => {
+  let metas;
+  t.mock.method(global, 'fetch', async () =>
+    metas ? Response.json({result:{block_metas: metas}}) : Response.error());
+  assert.equal((await request()).statusCode, 503);
+  metas = [];
+  assert.equal((await request()).statusCode, 503);
+  for (const invalid of [{ chain_id: 'other' }, { time: 'invalid' }, { time: new Date(Date.now() - 30000).toISOString() }]) {
+    metas = sample();
+    Object.assign(metas[0].header, invalid);
     const res = await request();
     assert.equal(res.statusCode, 503);
     assert.equal(res.headers['Cache-Control'], 'no-store');
   }
 });
 
-test('startup data is scoped to the default testnet endpoints, with direct reads on failure', async () => {
+test('only consecutive linked rows on the default network may preview before the full REST block', async () => {
   const code = transformSync(readFileSync('src/libs/blockFeed.ts', 'utf8'), {loader:'ts',format:'cjs'}).code;
   const mod = {exports:{}};
-  const data = { tip: tip(), metas: [] };
+  const data = { metas: sample() };
   const win = { __homeBlocks: Promise.resolve(data) };
   new Function('module', 'exports', 'require', 'window', code)(mod, mod.exports, require, win);
   const { initialBlocks } = mod.exports;
-  assert.equal(await initialBlocks(rest, rpc), data);
+  const home = await initialBlocks(rest, rpc);
+  assert.deepEqual(home.rows.map(r => r.transactions), [0,1,2,3,4,5]);
   assert.equal(await initialBlocks('https://custom', rpc), undefined);
   assert.equal(await initialBlocks(rest, 'https://custom'), undefined);
-  data.tip.block.header.chain_id = 'other';
+  for (const invalid of [{ chain_id: 'other' }, { time: 'invalid' }, { height: '90' }, { last_block_id: {hash: '00'.repeat(32)} }]) {
+    data.metas = sample();
+    Object.assign(data.metas[1].header, invalid);
+    assert.equal(await initialBlocks(rest, rpc), undefined);
+  }
+  data.metas = sample();
+  data.metas[0].header.time = new Date(Date.now() - 21000).toISOString();
   assert.equal(await initialBlocks(rest, rpc), undefined);
   win.__homeBlocks = Promise.resolve(null);
   assert.equal(await initialBlocks(rest, rpc), undefined);

@@ -1,34 +1,23 @@
-// Fixed public endpoints only. No account data, caller headers or signing requests.
-const rest = 'https://vota-testnet-rest.dorafactory.org/cosmos/base/tendermint/v1beta1/blocks/latest';
+// Display-only testnet data. No user-supplied endpoints, headers or signing requests.
 const rpc = 'https://vota-testnet-rpc.dorafactory.org/blockchain';
 let pending;
 
-async function read(url, timeout) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(timeout), redirect: 'error' });
-  if (!res.ok) throw Error('Node unavailable');
-  return res.json();
-}
-
-async function windowAtTip() {
-  const [tip, history] = await Promise.all([
-    read(rest, 2100),
-    read(rpc, 1700).catch(() => null),
-  ]);
-  const { block, block_id } = tip;
-  const h = block?.header;
-  const age = Date.now() - Date.parse(h?.time);
-  if (h?.chain_id !== 'vota-testnet' || !/^[1-9]\d*$/.test(h.height) ||
-      !Number.isSafeInteger(Number(h.height)) || !block_id?.hash ||
-      !(age >= -5000 && age < 20000) || !Array.isArray(block.last_commit?.signatures) ||
-      !Array.isArray(block.data?.txs)) throw Error('Invalid or stale tip');
-
-  // Do not forward the duplicate sdk_block. The client anchors the history
-  // to the REST header and falls back to REST at individual heights.
-  const metas = history?.result?.block_metas;
-  return JSON.stringify({
-    tip: { block_id, block },
-    metas: Array.isArray(metas) ? metas.slice(0, 10) : [],
+async function readWindow() {
+  const response = await fetch(rpc, { signal: AbortSignal.timeout(1900), redirect: 'error' });
+  if (!response.ok) throw Error('RPC unavailable');
+  const source = (await response.json()).result?.block_metas;
+  if (!Array.isArray(source) || source.length < 6) throw Error('Incomplete history');
+  const metas = source.slice(0, 6).map(({ block_id, header, num_txs }) => {
+    const { chain_id, height, time, proposer_address, last_block_id } = header;
+    if (chain_id !== 'vota-testnet') throw Error('Wrong network');
+    return {
+      block_id: { hash: block_id.hash }, num_txs,
+      header: { chain_id, height, time, proposer_address, last_block_id: { hash: last_block_id.hash } },
+    };
   });
+  const age = Date.now() - Date.parse(metas[0].header.time);
+  if (!(age >= -5000 && age < 14000)) throw Error('Stale block window');
+  return JSON.stringify({ metas });
 }
 
 module.exports = async function handler(req, res) {
@@ -40,9 +29,11 @@ module.exports = async function handler(req, res) {
     return res.end('{}');
   }
   try {
-    pending ??= windowAtTip().finally(() => { pending = undefined; });
+    const start = Date.now();
+    pending ??= readWindow().finally(() => { pending = undefined; });
     const data = await pending;
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=1, must-revalidate');
+    res.setHeader('Server-Timing', 'rpc;dur=' + (Date.now() - start));
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=2, stale-while-revalidate=6');
     res.end(data);
   } catch {
     res.statusCode = 503;

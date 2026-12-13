@@ -5,6 +5,7 @@ import { blockRow, initialBlocks, priorRows, recentMetadata, type FeedRow } from
 export function useBlockFeed() {
   const base = useBaseStore();
   const chain = useBlockchain();
+  const preview = shallowRef<FeedRow[]>([]);
   const history = shallowRef<FeedRow[]>([]);
   // Keep the two watchers in the component scope. Stopping a nested watcher
   // during scope disposal mutates Vue's effect list and can interrupt navigation.
@@ -13,6 +14,7 @@ export function useBlockFeed() {
   watch(
     endpoint,
     (address, _, cleanup) => {
+      preview.value = [];
       history.value = [];
       metadata = undefined;
       if (!address || base.recents.length >= 6) return;
@@ -20,11 +22,23 @@ export function useBlockFeed() {
       if (!rpc) return;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3200);
+      let expiry: ReturnType<typeof setTimeout> | undefined;
       metadata = initialBlocks(address, rpc)
-        .then(home => home?.metas.length ? home.metas : recentMetadata(rpc, controller.signal))
+        .then(home => {
+          if (controller.signal.aborted) return [];
+          if (!home) return recentMetadata(rpc, controller.signal);
+          if (!base.recents.length) {
+            preview.value = home.rows;
+            expiry = setTimeout(() => { preview.value = []; }, 10000);
+          }
+          return home.metas;
+        })
         .catch(() => [])
         .finally(() => clearTimeout(timer));
-      cleanup(() => controller.abort());
+      cleanup(() => {
+        controller.abort();
+        clearTimeout(expiry);
+      });
     },
     { immediate: true }
   );
@@ -40,12 +54,22 @@ export function useBlockFeed() {
       const client = chain.rpc;
       const tip = base.latest;
       const height = Number(tip.block.header.height);
-      const metas = (await metadata) || [];
+      let metas = (await metadata) || [];
 
       if (stale) return;
       try {
+        // A short-lived cached window can be behind by more than one height.
+        // Refresh the small window before falling back to five full blocks.
+        const rpc = chain.current?.endpoints?.rpc?.[0]?.address;
+        if (rpc && metas.length && Number(metas[0].header.height) < height - 1) {
+          metas = await recentMetadata(rpc, AbortSignal.timeout(2500));
+          if (stale) return;
+        }
         history.value = priorRows(metas, tip);
+        preview.value = [];
       } catch {
+        if (stale) return;
+        preview.value = [];
         // Preserve the REST-only path on unavailable or mismatched RPCs.
         await Promise.allSettled(
           Array.from({ length: Math.min(5, Math.max(height - 1, 0)) }, async (_, i) => {
@@ -61,6 +85,7 @@ export function useBlockFeed() {
     { immediate: true }
   );
   const blocks = computed(() => {
+    if (!base.recents.length) return preview.value;
     const unique = new Map(
       [...history.value, ...base.recents.map(blockRow)].map((b) => [b.header.height, b])
     );

@@ -21,9 +21,12 @@ type Meta = {
 // a different chain must not splice unrelated history into this feed.
 export function priorRows(metas: Meta[], tip: Block): FeedRow[] {
   const { chain_id, height, last_block_id } = tip.block.header;
-  let previous = last_block_id.hash;
+  return linkedRows(metas, chain_id, Number(height) - 1, last_block_id.hash, 5);
+}
+
+function linkedRows(metas: Meta[], chain_id: string, start: number, previous: string, count: number) {
   const rows: FeedRow[] = [];
-  for (let h = Number(height) - 1; h > 0 && rows.length < 5; h--) {
+  for (let h = start; h > 0 && rows.length < count; h--) {
     const meta = metas.find((m) => m.header.height === String(h));
     if (
       !meta ||
@@ -56,14 +59,21 @@ export async function recentMetadata(rpc: string, signal: AbortSignal): Promise<
   return data;
 }
 
-// A single request starts in the testnet homepage HTML and expires after 3s.
-// It is used only for the initial read, never for polling or custom endpoints.
-type HomeWindow = { tip: Block; metas: Meta[] };
-export async function initialBlocks(rest: string, rpc: string): Promise<HomeWindow | undefined> {
+// These provisional rows are for display only. They never enter the block
+// store or supply a height to a wallet. Full REST data supersedes them.
+export async function initialBlocks(rest: string, rpc: string) {
   if (rest !== 'https://vota-testnet-rest.dorafactory.org' ||
       rpc !== 'https://vota-testnet-rpc.dorafactory.org') return;
-  const data = await (window as Window & { __homeBlocks?: Promise<HomeWindow | null> }).__homeBlocks;
-  const header = data?.tip?.block?.header;
-  if (header?.chain_id === 'vota-testnet' && /^[1-9]\d*$/.test(header.height) &&
-      data?.tip?.block_id?.hash && Array.isArray(data.metas)) return data;
+  const data = await (window as Window & { __homeBlocks?: Promise<{ metas: Meta[] } | null> }).__homeBlocks;
+  if (!data || !Array.isArray(data.metas) || data.metas.length !== 6) return;
+  try {
+    const first = data.metas[0];
+    const start = Number(first.header.height);
+    const age = Date.now() - Date.parse(first.header.time);
+    if (!Number.isSafeInteger(start) || start < 6 || !(age >= -5000 && age < 20000)) return;
+    const rows = linkedRows(data.metas, 'vota-testnet', start, toBase64(fromHex(first.block_id.hash)), 6);
+    return { rows, metas: data.metas };
+  } catch {
+    return;
+  }
 }
