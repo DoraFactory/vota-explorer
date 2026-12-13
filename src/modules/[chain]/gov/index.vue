@@ -13,7 +13,6 @@ onMounted(() => {
     store.fetchProposals('2').then((x) => {
         if (x?.proposals?.length === 0) {
             tab.value = '3';
-            store.fetchProposals('3');
         }
         store.fetchProposals('3');
         store.fetchProposals('4');
@@ -34,11 +33,11 @@ function page(p: number) {
 <template>
     <div>
         <div class="tabs tabs-boxed bg-transparent mb-4 text-center">
-            <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '1' }" @click="changeTab('1')">{{ $t('gov.deposit') }}</a>
-            <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '2' }" @click="changeTab('2')">{{ $t('gov.voting') }}</a>
-            <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '3' }" @click="changeTab('3')">{{ $t('gov.passed') }}</a>
-            <a class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '4' }"
-                @click="changeTab('4')">{{ $t('gov.rejected') }}</a>
+            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '1' }" @click="changeTab('1')">{{ $t('gov.deposit') }}</button>
+            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '2' }" @click="changeTab('2')">{{ $t('gov.voting') }}</button>
+            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '3' }" @click="changeTab('3')">{{ $t('gov.passed') }}</button>
+            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '4' }"
+                @click="changeTab('4')">{{ $t('gov.rejected') }}</button>
         </div>
         <ProposalListItem :proposals="store?.proposals[tab]" />
         <PaginationBar :total="store?.proposals[tab]?.pagination?.total" :limit="pageRequest.limit" :callback="page" />

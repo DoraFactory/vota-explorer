@@ -119,7 +119,8 @@ const change24 = (key: Key) => {
 const uptimeText = (key?: Key) => {
     if (!key) return '';
     if (tab.value != 'active') return '--';
-    if (!signingInfo.value[consensusPubkeyToHexAddress(key)]) return '';
+    if (!signingInfo.value[consensusPubkeyToHexAddress(key)]) return '—';
+    if (!Number(slashing.value.signed_blocks_window)) return '—';
     const mc = signingInfo.value[consensusPubkeyToHexAddress(key)].missed_blocks_counter
     const ut = 1-Number(mc)/Number(slashing.value.signed_blocks_window);
     return format.percent(ut);
@@ -206,7 +207,7 @@ const loadAvatars = () => {
                                 }
                             }
                             resolve();
-                        });
+                        }).catch(() => resolve());
                     } else {
                         resolve();
                     }
@@ -228,7 +229,7 @@ loadAvatars();
 </script>
 <template>
 <div>
-    <div class="bg-base-100 rounded-lg grid sm:grid-cols-1 md:grid-cols-4 p-4" >    
+    <div class="v-card staking-stats">
         <div class="flex">
             <span>
                 <div class="relative w-9 h-9 rounded overflow-hidden flex items-center justify-center mr-2">
@@ -237,7 +238,7 @@ loadAvatars();
                 </div>
             </span>
             <span>
-                <div class="font-bold">{{ format.percent(mintStore.inflation) }}</div>
+                <div class="font-bold">{{ mintStore.loaded ? format.percent(mintStore.inflation) : '—' }}</div>
                 <div class="text-xs">{{ $t('staking.inflation') }}</div>
             </span>
         </div>
@@ -282,24 +283,21 @@ loadAvatars();
     <div>
         <div class="flex items-center justify-between py-1">
             <div class="tabs tabs-boxed bg-transparent">
-                <a
+                <button
                     class="tab text-gray-400"
                     :class="{ 'tab-active': tab === 'featured' }"
                     @click="tab = 'featured'"
-                    >{{ $t('staking.popular') }}</a
-                >
-                <a
+                    >{{ $t('staking.popular') }}</button>
+                <button
                     class="tab text-gray-400"
                     :class="{ 'tab-active': tab === 'active' }"
                     @click="tab = 'active'"
-                    >{{ $t('staking.active') }}</a
-                >
-                <a
+                    >{{ $t('staking.active') }}</button>
+                <button
                     class="tab text-gray-400"
                     :class="{ 'tab-active': tab === 'inactive' }"
                     @click="tab = 'inactive'"
-                    >{{ $t('staking.inactive') }}</a
-                >
+                    >{{ $t('staking.inactive') }}</button>
             </div>
 
             <div class="text-lg font-semibold">
@@ -324,7 +322,7 @@ loadAvatars();
                             <th scope="col" class="text-right cursor-pointer">
                                 <div class="tooltip tooltip-info tooltip-bottom before:max-w-[30rem] inline-flex items-center" 
                                     :data-tip="`Uptime is calculated in a ${slashing.signed_blocks_window}-block signed window.`">
-                                    <span>UPTIME</span>
+                                    <span>{{ $t('module.uptime') }}</span>
                                     <Icon icon="material-symbols:info-outline" />
                                 </div>
                             </th>
@@ -369,17 +367,12 @@ loadAvatars();
                                                 :src="logo"
                                                 class="object-contain"
                                             />
-                                            <Icon
-                                                v-else
-                                                class="text-4xl"
-                                                :icon="`mdi-help-circle-outline`"
-                                            />
-                                            
+                                            <span v-else class="validator-letter">{{ v.description?.moniker?.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() || '•' }}</span>
                                         </div>
                                     </div>
 
-                                    <div class="flex flex-col">
-                                        <span class="text-sm text-primary dark:invert whitespace-nowrap overflow-hidden">
+                                    <div class="flex flex-col min-w-0">
+                                        <span class="text-sm font-medium hover:text-primary truncate">
                                             <RouterLink
                                                 :to="{
                                                     name: 'chain-staking-validator',
@@ -393,7 +386,7 @@ loadAvatars();
                                                 {{ v.description?.moniker }}
                                             </RouterLink>
                                         </span>
-                                        <span class="text-xs">{{
+                                        <span class="text-xs text-secondary truncate">{{
                                             v.description?.website ||
                                             v.description?.identity ||
                                             '-'
@@ -403,7 +396,7 @@ loadAvatars();
                             </td>
 
                             <!-- 👉 Voting Power -->
-                            <td class="text-right">
+                            <td class="text-right" :data-label="$t('staking.voting_power')">
                                 <div class="flex flex-col">
                                     <h6 class="text-sm font-weight-medium whitespace-nowrap ">
                                         {{
@@ -430,12 +423,12 @@ loadAvatars();
                             </td>
                             <!-- 👉 get uptime -->
                             <td
-                                class="text-right text-xs text-error"
+                                class="text-right text-sm" :data-label="$t('module.uptime')"
                             >
                                 {{ uptimeText(v.consensus_pubkey) }}
                             </td>
                             <!-- 👉 commission -->
-                            <td class="text-right text-xs">
+                            <td class="text-right text-xs" :data-label="$t('staking.commission')">
                                 {{
                                     format.formatCommissionRate(
                                         v.commission?.commission_rates?.rate
@@ -520,9 +513,38 @@ loadAvatars();
   }
 </route>
 
-<style>
-.staking-table.table :where(th, td) {
-    padding: 8px 5px;
-    background: transparent;
+<style scoped>
+.staking-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; padding:24px; }
+.staking-stats .flex { gap:6px; align-items:center; }
+.staking-stats .font-bold { font-weight:600; font-size:18px; }
+.staking-stats .text-xs { color:var(--text-secondary); }
+.staking-stats .rounded { border-radius:12px; width:42px; height:42px; }
+.staking-stats svg { width:20px; height:20px; }
+.validator-letter { display:grid; place-items:center; width:32px; height:32px; color:var(--accent); background:var(--soft); font-weight:600; }
+.staking-table .btn { padding:0 12px; height:34px; min-height:34px; font-size:13px; color:var(--accent); background:var(--soft); border-color:transparent; }
+.staking-table .btn:hover { color:#20140d; }
+@media(max-width:820px) {
+  .staking-stats { grid-template-columns:repeat(2,1fr); padding:16px; }
+  .staking-stats .rounded { margin-right:2px; width:30px; height:30px; }
+  .staking-stats .font-bold { font-size:15px; }
+  .staking-table th,.staking-table td { padding:12px 8px; }
+  .staking-table td:nth-child(2)>div { max-width:142px !important; }
+  .staking-table .avatar { display:none; }
+}
+@media(max-width:680px) {
+  .staking-table,.staking-table tbody { display:block; }
+  .staking-table thead { display:none; }
+  .staking-table tr { display:grid; grid-template-columns:34px 1fr 1fr auto; align-items:center; padding:14px 0; gap:10px 0; }
+  .staking-table tr+tr { border-top:1px solid var(--line); }
+  .staking-table tr td { padding:0; border:none; font-size:13px; min-width:0; }
+  .staking-table td:nth-child(2) { grid-column:2/4; }
+  .staking-table td:nth-child(6) { grid-area:1/4; }
+  .staking-table td:nth-child(6)>div { flex-direction:column; }
+  .staking-table td:nth-child(3) { grid-column:1/3; text-align:left; }
+  .staking-table td h6 { font-size:12px; white-space:normal; overflow-wrap:anywhere; }
+  .staking-table td[data-label] { align-self:start; }
+  .staking-table td[data-label]::before { content:attr(data-label); display:block; color:var(--muted); font-size:11px; margin-bottom:2px; }
+  .staking-table td:nth-child(4) { text-align:center; }
+  .staking-table .btn { padding-inline:8px; }
 }
 </style>

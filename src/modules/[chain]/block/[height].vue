@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { onMounted, ref, watchEffect } from 'vue';
-import { Icon } from '@iconify/vue';
+import Glyph from '@/components/explorer/Glyph.vue';
 import TxsElement from '@/components/dynamic/TxsElement.vue';
 import DynamicComponent from '@/components/dynamic/DynamicComponent.vue';
 import { computed } from '@vue/reactivity';
@@ -110,12 +110,12 @@ onBeforeRouteUpdate(async (to, from, next) => {
           <p class="">#{{ current.block?.header?.height }}</p>
           <div class="flex" v-if="props.height">
             <RouterLink :to="`/${store.blockchain.chainName}/block/${height - 1}`"
-              class="btn btn-primary btn-sm p-1 text-2xl mr-2">
-              <Icon icon="mdi-arrow-left" class="w-full h-full" />
+              class="btn btn-outline btn-sm mr-2" :aria-label="String(height - 1)">
+              <Glyph name="arrow" class="w-4 rotate-180" />
             </RouterLink>
             <RouterLink :to="`/${store.blockchain.chainName}/block/${height + 1}`"
-              class="btn btn-primary btn-sm p-1 text-2xl">
-              <Icon icon="mdi-arrow-right" class="w-full h-full" />
+              class="btn btn-outline btn-sm" :aria-label="String(height + 1)">
+              <Glyph name="arrow" class="w-4" />
             </RouterLink>
           </div>
         </h2>

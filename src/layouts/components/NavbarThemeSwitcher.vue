@@ -1,48 +1,18 @@
 <script setup lang="ts">
-import { Icon } from '@iconify/vue';
-import { onMounted, computed } from 'vue';
+import { watch } from 'vue';
 import { useBaseStore } from '@/stores';
-
-const themeMap: Record<string, string> = {
-    system: 'mdi-laptop',
-    light: 'mdi-weather-sunny',
-    dark: 'mdi-weather-night',
-};
-const baseStore = useBaseStore();
-const theme = computed(() => {
-    return baseStore.theme;
-});
-
-const changeMode = (val?: 'dark' | 'light') => {
-    let value: 'dark' | 'light' = 'dark';
-    const currentValue: 'dark' | 'light' = val || theme.value;
-    if (currentValue === 'dark') {
-        value = 'light';
-    }
-    if (value === 'light') {
-        document.documentElement.classList.add('light');
-        document.documentElement.classList.remove('dark');
-    } else {
-        document.documentElement.classList.add('dark');
-        document.documentElement.classList.remove('light');
-    }
-    document.documentElement.setAttribute('data-theme', value);
-    window.localStorage.setItem('theme', value);
-    baseStore.theme = value;
-};
-
-onMounted(() => {
-    changeMode(theme.value === 'light' ? 'dark' : 'light');
-});
+import Glyph from '@/components/explorer/Glyph.vue';
+const base = useBaseStore();
+watch(() => base.theme, theme => {
+  const root = document.documentElement;
+  root.classList.toggle('dark', theme === 'dark');
+  root.classList.toggle('light', theme === 'light');
+  root.dataset.theme = theme;
+  localStorage.setItem('theme', theme);
+}, { immediate: true });
 </script>
-
 <template>
-    <div class="tooltip tooltip-bottom delay-1000">
-        <button
-            class="btn btn-ghost btn-circle btn-sm mx-1"
-            @click="changeMode()"
-        >
-            <Icon :icon="themeMap?.[theme]" class="text-2xl text-gray-500 dark:text-gray-400" />
-        </button>
-    </div>
+  <button class="v-trigger" :aria-label="$t('explorer.theme')" @click="base.theme = base.theme === 'dark' ? 'light' : 'dark'">
+    <Glyph :name="base.theme === 'dark' ? 'sun' : 'moon'" />
+  </button>
 </template>

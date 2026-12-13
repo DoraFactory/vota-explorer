@@ -37,7 +37,7 @@ export const useIBCModule = defineStore('module-ibc', {
       const client = new ChainRegistryClient();
       client.fetchIBCPaths().then(res => {
         this.paths = res
-      });
+      }).catch(() => { this.paths = []; });
     },
     fetchConnection(path: string) {
       const client = new ChainRegistryClient();

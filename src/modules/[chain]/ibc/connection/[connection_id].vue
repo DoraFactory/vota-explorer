@@ -92,15 +92,18 @@ function color(v: string) {
   }
   return 'warning';
 }
+function displayHeight(value?: ClientState['latest_height']) {
+  return value ? value.revision_number + '-' + value.revision_height : '—';
+}
 </script>
 <template>
   <div class="">
-    <div class="px-4 pt-3 pb-4 bg-base-200 rounded mb-4 shadow ">
+    <div class="v-card ibc-route px-4 py-6 mb-5">
       <div class="mx-auto max-w-7xl px-6 lg:!px-8">
         <dl class="grid grid-cols-1 gap-x-6 text-center lg:!grid-cols-3">
           <div class="mx-auto flex items-center">
             <div>
-              <div class="order-first text-3xl font-semibold tracking-tight text-main mb-1">
+              <div class="order-first text-2xl font-semibold tracking-tight text-main mb-1">
                 {{ baseStore.latest?.block?.header?.chain_id }}
               </div>
               <div class="text-sm text-gray-500 dark:text-gray-400">
@@ -110,14 +113,14 @@ function color(v: string) {
           </div>
           <div class="mx-auto flex items-center">
             <div :class="{ 'text-success': conn.state?.indexOf('_OPEN') > -1 }">
-              <span class="text-lg rounded-full">&#x21cc;</span>
-              <div class=" text-c">
-                {{ conn.state }}
+              <span class="text-2xl rounded-full">&#x21cc;</span>
+              <div class="text-xs font-semibold">
+                {{ conn.state?.replace('STATE_', '') }}
               </div>
             </div>
           </div>
           <div class="mx-auto">
-            <div class="order-first text-3xl font-semibold tracking-tight text-main mb-2">
+            <div class="order-first text-2xl font-semibold tracking-tight text-main mb-2">
               {{ clientState.client_state?.chain_id }}
             </div>
             <div class="text-sm text-gray-500 dark:text-gray-400">
@@ -129,10 +132,10 @@ function color(v: string) {
     </div>
 
     <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
-      <h2 class="card-title mb-4 overflow-hidden">{{ $t('ibc.title_2') }}<span class="ml-2 text-sm">{{
+      <h2 class="card-title mb-4 flex-wrap break-all">{{ $t('ibc.title_2') }}<span class="text-xs text-secondary font-normal">{{
         clientState.client_state?.['@type'] }}</span></h2>
       <div class="overflow-x-auto grid grid-cols-1 md:grid-cols-2 gap-4">
-        <table class="table table-sm capitalize">
+        <table class="table table-sm">
           <thead class="bg-base-200">
             <tr>
               <td colspan="3">{{ $t('ibc.trust_parameters') }}</td>
@@ -161,15 +164,15 @@ function color(v: string) {
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.frozen_height') }}:</td>
-              <td>{{ clientState.client_state?.frozen_height }}</td>
+              <td>{{ displayHeight(clientState.client_state?.frozen_height) }}</td>
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.latest_height') }}:</td>
-              <td>{{ clientState.client_state?.latest_height }}</td>
+              <td>{{ displayHeight(clientState.client_state?.latest_height) }}</td>
             </tr>
           </tbody>
         </table>
-        <table class="table table-sm text-sm w-full capitalize">
+        <table class="table table-sm text-sm w-full">
           <thead class="bg-base-200">
             <tr>
               <td colspan="2">{{ $t('ibc.upgrade_parameters') }}</td>
@@ -190,7 +193,7 @@ function color(v: string) {
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.upgrade_path') }}:</td>
-              <td class="text-right">{{ clientState.client_state?.upgrade_path.join(', ') }}</td>
+              <td class="text-right">{{ clientState.client_state?.upgrade_path?.join(', ') }}</td>
             </tr>
           </tbody>
         </table>
@@ -308,3 +311,12 @@ function color(v: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.ibc-route { background:radial-gradient(ellipse at 50% 140%,var(--soft),transparent 70%), var(--surface); }
+.ibc-route dl { gap:18px; }
+.vota-page .table-sm td { padding:14px 12px; }
+.table-sm td:first-child { color:var(--text-secondary); }
+.table-sm td:not(:first-child) { text-align:right; }
+.table-sm thead td { font-weight:500; text-align:left; }
+</style>

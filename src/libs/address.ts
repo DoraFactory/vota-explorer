@@ -39,7 +39,8 @@ export function consensusPubkeyToHexAddress(consensusPubkey?: {
 }) {
   if (!consensusPubkey) return '';
   let raw = '';
-  if (consensusPubkey['@type'] === '/cosmos.crypto.ed25519.PubKey') {
+  if (consensusPubkey['@type'] === '/cosmos.crypto.ed25519.PubKey' ||
+      consensusPubkey['@type'] === '/cosmos.crypto.mldsa65.PubKey') {
     const pubkey = fromBase64(consensusPubkey.key);
     if (pubkey) return toHex(sha256(pubkey)).slice(0, 40).toUpperCase();
   }

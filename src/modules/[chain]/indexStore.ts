@@ -223,7 +223,6 @@ export const useIndexModule = defineStore("module-index", {
     async loadDashboard() {
       this.$reset();
       this.initCoingecko();
-      useMintStore().fetchInflation();
       useDistributionStore()
         .fetchCommunityPool()
         .then((x) => {
@@ -247,13 +246,13 @@ export const useIndexModule = defineStore("module-index", {
       const [firstAsset] = this.blockchain?.assets || [];
       if (firstAsset && firstAsset.coingecko_id) {
         this.coingecko.getCoinInfo(firstAsset.coingecko_id).then((x) => {
-          this.coinInfo = x;
-        });
+          if (x?.tickers) this.coinInfo = x;
+        }).catch(() => { /* Market data is optional. */ });
         this.coingecko
           .getMarketChart(this.days, firstAsset.coingecko_id)
           .then((x) => {
-            this.marketData = x;
-          });
+            if (x?.prices) this.marketData = x;
+          }).catch(() => { /* Keep the chart empty when rate-limited. */ });
       }
     },
     selectTicker(i: number) {

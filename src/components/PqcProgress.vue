@@ -27,14 +27,13 @@ function close() { pqc.visible = false; }
       <p class="opacity-80 leading-7">{{ text[1] }}</p>
       <p v-if="pqc.error" class="mt-5 p-4 rounded bg-error/10 break-words">{{ displayError }}</p>
       <p v-if="pqc.receipt?.raw_log && pqc.receipt?.code" class="mt-4 break-words">{{ pqc.receipt.raw_log }}</p>
-      <p v-if="pqc.receipt?.txhash" class="mt-5 text-xs break-all">{{ zh ? '交易哈希' : 'Transaction hash' }}: {{ pqc.receipt.txhash }}</p>
+      <p v-if="pqc.receipt?.txhash" class="mt-5 text-xs break-all font-mono p-4 bg-base-200 rounded-xl">{{ zh ? '交易哈希' : 'Transaction hash' }}: {{ pqc.receipt.txhash }}</p>
       <button v-if="!pqc.busy" class="btn btn-primary mt-6" @click="close">{{ zh ? '知道了' : 'Close' }}</button>
     </div>
   </dialog>
 </template>
 <style scoped>
-.pqc-progress { position:fixed; inset:0; margin:auto; width:min(540px,calc(100vw - 32px)); max-height:90vh; border:0; border-radius:20px; background:var(--pqc-dialog-bg,#fff); color:var(--pqc-dialog-text,#202030); padding:0; z-index:100000; }
+.pqc-progress { position:fixed; inset:0; margin:auto; width:min(540px,calc(100vw - 32px)); max-height:90vh; border:1px solid var(--stroke); border-radius:20px; background:var(--pqc-dialog-bg,#fff); color:var(--pqc-dialog-text,#202030); padding:0; z-index:100000; }
 .pqc-dialog-body { padding:32px; }
-.pqc-progress::backdrop { background:rgba(10,14,30,.65); }
-:global(.dark) .pqc-progress { --pqc-dialog-bg:#283149; --pqc-dialog-text:#e8eaf0; }
+.pqc-progress::backdrop { background:rgba(8,9,12,.72); }
 </style>
