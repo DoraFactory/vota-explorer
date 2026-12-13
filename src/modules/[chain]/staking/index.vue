@@ -11,8 +11,12 @@ import {
 import { computed } from '@vue/reactivity';
 import { onMounted, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
+import { useI18n } from 'vue-i18n';
+import ConsensusKeyBadge from '@/components/explorer/ConsensusKeyBadge.vue';
+import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
+import Glyph from '@/components/explorer/Glyph.vue';
 import type { Key, SlashingParam, Validator,SigningInfo } from '@/types';
-import { formatSeconds}  from '@/libs/utils';
+import { durationLabel } from '@/components/explorer/duration';
 import { consensusPubkeyToHexAddress, valconsToBase64 } from '@/libs';
 
 
@@ -23,6 +27,8 @@ const dialog = useTxDialog();
 const chainStore = useBlockchain();
 const mintStore = useMintStore()
 const walletStore = useWalletStore();
+const { locale } = useI18n();
+const unbondingPeriod = computed(() => durationLabel(staking.params?.unbonding_time, locale.value));
 
 const cache = JSON.parse(localStorage.getItem('avatars') || '{}');
 const avatars = ref(cache || {});
@@ -108,7 +114,8 @@ const change24 = (key: Key) => {
 const uptimeText = (key?: Key) => {
     if (!key) return '';
     if (tab.value != 'active') return '--';
-    if (!signingInfo.value[consensusPubkeyToHexAddress(key)]) return '';
+    if (!signingInfo.value[consensusPubkeyToHexAddress(key)]) return '—';
+    if (!Number(slashing.value.signed_blocks_window)) return '—';
     const mc = signingInfo.value[consensusPubkeyToHexAddress(key)].missed_blocks_counter
     const ut = 1-Number(mc)/Number(slashing.value.signed_blocks_window);
     return format.percent(ut);
@@ -164,7 +171,7 @@ const list = computed(() => {
                 .filter(x => isFeatured(endpoint, x.description))
                 .map((x, i) => ({v: x, rank: 'primary', logo: logo(x.description.identity)}));
         }
-        return []        
+        return []
     }
     return unbondList.value.map((x, i) => ({v: x, rank: 'primary', logo: logo(x.description.identity)}));
 });
@@ -186,7 +193,7 @@ const loadAvatars = () => {
                                     'https://s3.amazonaws.com/keybase_processed_uploads/',
                                     ''
                                 );
-                                if (uri) {
+                                if (uri && uri !== 'undefined') {
                                     avatars.value[identity] = uri;
                                     localStorage.setItem(
                                         'avatars',
@@ -195,7 +202,7 @@ const loadAvatars = () => {
                                 }
                             }
                             resolve();
-                        });
+                        }).catch(() => resolve());
                     } else {
                         resolve();
                     }
@@ -213,90 +220,47 @@ const logo = (identity?: string) => {
 };
 
 fetchChange();
-loadAvatars();
+// A direct link can open this page before the first validator response.
+watch(() => staking.validators.length > 0, (ready) => {
+    if (ready) loadAvatars();
+}, { immediate: true });
 </script>
 <template>
 <div>
-    <div class="bg-base-100 rounded-lg grid sm:grid-cols-1 md:grid-cols-4 p-4" >    
-        <div class="flex">
-            <span>
-                <div class="relative w-9 h-9 rounded overflow-hidden flex items-center justify-center mr-2">
-                    <Icon class="text-success" icon="mdi:trending-up" size="32" />
-                    <div class="absolute top-0 left-0 bottom-0 right-0 opacity-20 bg-success"></div>
-                </div>
-            </span>
-            <span>
-                <div class="font-bold">{{ format.percent(mintStore.inflation) }}</div>
-                <div class="text-xs">{{ $t('staking.inflation') }}</div>
-            </span>
+    <dl class="v-card staking-stats">
+        <div>
+            <dt><Glyph name="chart" />{{ $t('staking.inflation') }}</dt>
+            <dd>{{ mintStore.loaded ? format.percent(mintStore.inflation) : '—' }}</dd>
         </div>
-        <div class="flex">
-            <span>
-                <div class="relative w-9 h-9 rounded overflow-hidden flex items-center justify-center mr-2">
-                    <Icon class="text-primary" icon="mdi:lock-open-outline" size="32" />
-                    <div class="absolute top-0 left-0 bottom-0 right-0 opacity-20 bg-primary"></div>
-                </div>
-            </span>
-            <span>
-                <div class="font-bold">{{ formatSeconds(staking.params?.unbonding_time) }}</div>
-                <div class="text-xs">{{ $t('staking.unbonding_time') }}</div>
-            </span>
-        </div> 
-        <div class="flex">
-            <span>
-                <div class="relative w-9 h-9 rounded overflow-hidden flex items-center justify-center mr-2">
-                    <Icon class="text-error" icon="mdi:alert-octagon-outline" size="32" />
-                    <div class="absolute top-0 left-0 bottom-0 right-0 opacity-20 bg-error"></div>
-                </div>
-            </span>
-            <span>
-            <div class="font-bold">{{ format.percent(slashing.slash_fraction_double_sign) }}</div>
-            <div class="text-xs">{{ $t('staking.double_sign_slashing') }}</div>
-            </span>
-        </div> 
-        <div class="flex">
-            <span>
-                <div class="relative w-9 h-9 rounded overflow-hidden flex items-center justify-center mr-2">
-                    <Icon class="text-error" icon="mdi:pause" size="32" />
-                    <div class="absolute top-0 left-0 bottom-0 right-0 opacity-20 bg-error"></div>
-                </div>
-            </span>
-            <span>
-            <div class="font-bold">{{ format.percent(slashing.slash_fraction_downtime) }}</div>
-            <div class="text-xs">{{ $t('staking.downtime_slashing') }}</div>
-            </span>
-        </div>  
-    </div>
+        <div>
+            <dt><Glyph name="clock" />{{ $t('staking.unbonding_time') }}</dt>
+            <dd>{{ unbondingPeriod }}</dd>
+        </div>
+        <div>
+            <dt><Glyph name="layers" />{{ $t('staking.double_sign_slashing') }}</dt>
+            <dd>{{ format.percent(slashing.slash_fraction_double_sign) }}</dd>
+        </div>
+        <div>
+            <dt><Glyph name="activity" />{{ $t('staking.downtime_slashing') }}</dt>
+            <dd>{{ format.percent(slashing.slash_fraction_downtime) }}</dd>
+        </div>
+    </dl>
 
     <div>
-        <div class="flex items-center justify-between py-1">
-            <div class="tabs tabs-boxed bg-transparent">
-                <a
-                    class="tab text-gray-400"
-                    :class="{ 'tab-active': tab === 'featured' }"
-                    @click="tab = 'featured'"
-                    >{{ $t('staking.popular') }}</a
-                >
-                <a
-                    class="tab text-gray-400"
-                    :class="{ 'tab-active': tab === 'active' }"
-                    @click="tab = 'active'"
-                    >{{ $t('staking.active') }}</a
-                >
-                <a
-                    class="tab text-gray-400"
-                    :class="{ 'tab-active': tab === 'inactive' }"
-                    @click="tab = 'inactive'"
-                    >{{ $t('staking.inactive') }}</a
-                >
-            </div>
-
-            <div class="text-lg font-semibold">
-                {{ list.length }}/{{ staking.params.max_validators }}
-            </div>
+        <div class="validator-toolbar">
+            <SegmentedControl :aria-label="$t('module.staking')">
+                <button v-for="(label, name) in { featured: 'popular', active: 'active', inactive: 'inactive' }"
+                    :key="name" class="tab" :class="{ 'tab-active': tab === name }"
+                    :aria-pressed="tab === name" @click="tab = name">
+                    {{ $t(`staking.${label}`) }}
+                </button>
+            </SegmentedControl>
+            <span class="validator-count" aria-live="polite">
+                <Glyph name="nodes" /><strong>{{ list.length }}</strong> / {{ staking.params.max_validators ?? '—' }}
+            </span>
         </div>
 
-        <div class="bg-base-100 px-4 pt-3 pb-4 rounded shadow">
+        <div class="v-card validator-list">
             <div class="overflow-x-auto">
                 <table class="table staking-table w-full">
                     <thead>
@@ -306,14 +270,15 @@ loadAvatars();
                                 class="uppercase"
                                 style="width: 3rem; position: relative"
                             >
-                            {{ $t('staking.rank') }}    
+                            {{ $t('staking.rank') }}
                             </th>
                             <th scope="col" class="uppercase">{{ $t('staking.validator') }}</th>
+                            <th scope="col">{{ $t('staking.consensus_key') }}</th>
                             <th scope="col" class="text-right uppercase">{{ $t('staking.voting_power') }}</th>
                             <th scope="col" class="text-right cursor-pointer">
-                                <div class="tooltip tooltip-info tooltip-bottom before:max-w-[30rem] inline-flex items-center" 
+                                <div class="tooltip tooltip-info tooltip-bottom before:max-w-[14rem] before:whitespace-normal inline-flex items-center gap-1"
                                     :data-tip="`Uptime is calculated in a ${slashing.signed_blocks_window}-block signed window.`">
-                                    <span>UPTIME</span>
+                                    <span>{{ $t('module.uptime') }}</span>
                                     <Icon icon="material-symbols:info-outline" />
                                 </div>
                             </th>
@@ -327,72 +292,29 @@ loadAvatars();
                             :key="v.operator_address"
                             class="hover:bg-gray-100 dark:hover:bg-[#384059]"
                         >
-                            <!-- 👉 rank -->
                             <td>
-                                <div
-                                    class="text-xs truncate relative px-2 py-1 rounded-full w-fit"
-                                    :class="`text-${rank}`"
-                                >
-                                    <span
-                                        class="inset-x-0 inset-y-0 opacity-10 absolute"
-                                        :class="`bg-${rank}`"
-                                    ></span>
-                                    {{ i + 1 }}
-                                </div>
+                                <span class="validator-rank" :class="`text-${rank}`">{{ i + 1 }}</span>
                             </td>
-                            <!-- 👉 Validator -->
                             <td>
-                                <div
-                                    class="flex items-center overflow-hidden"
-                                    style="max-width: 300px"
-                                >
-                                    <div
-                                        class="avatar mr-4 relative w-8 h-8 rounded-full overflow-hidden"
-                                    >
-                                        <div
-                                            class="w-8 h-8 rounded-full bg-gray-400 absolute opacity-10"
-                                        ></div>
-                                        <div class="w-8 h-8 rounded-full">
-                                            <img
-                                                v-if="logo"
-                                                :src="logo"
-                                                class="object-contain"
-                                            />
-                                            <Icon
-                                                v-else
-                                                class="text-4xl"
-                                                :icon="`mdi-help-circle-outline`"
-                                            />
-                                            
-                                        </div>
-                                    </div>
-
-                                    <div class="flex flex-col">
-                                        <span class="text-sm text-primary dark:invert whitespace-nowrap overflow-hidden">
-                                            <RouterLink
-                                                :to="{
-                                                    name: 'chain-staking-validator',
-                                                    params: {
-                                                        validator:
-                                                            v.operator_address,
-                                                    },
-                                                }"
-                                                class="font-weight-medium"
-                                            >
-                                                {{ v.description?.moniker }}
-                                            </RouterLink>
-                                        </span>
-                                        <span class="text-xs">{{
-                                            v.description?.website ||
-                                            v.description?.identity ||
-                                            '-'
-                                        }}</span>
-                                    </div>
-                                </div>
+                                <RouterLink class="validator-link"
+                                    :to="{ name: 'chain-staking-validator', params: { validator: v.operator_address } }">
+                                    <span class="validator-avatar" aria-hidden="true">
+                                        {{ v.description?.moniker?.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() || '•' }}
+                                        <img v-if="logo" :key="logo" :src="logo" alt="" loading="lazy"
+                                            @load="($event.target as HTMLImageElement).classList.add('loaded')"
+                                            @error="($event.target as HTMLImageElement).hidden = true" />
+                                    </span>
+                                    <span class="flex flex-col min-w-0">
+                                        <strong class="truncate">{{ v.description?.moniker }}</strong>
+                                        <span class="validator-site truncate">{{ v.description?.website || v.description?.identity }}</span>
+                                    </span>
+                                </RouterLink>
                             </td>
-
+                            <td class="validator-algorithm">
+                                <ConsensusKeyBadge :pubkey="v.consensus_pubkey" />
+                            </td>
                             <!-- 👉 Voting Power -->
-                            <td class="text-right">
+                            <td class="text-right validator-power" :data-label="$t('staking.voting_power')">
                                 <div class="flex flex-col">
                                     <h6 class="text-sm font-weight-medium whitespace-nowrap ">
                                         {{
@@ -409,8 +331,10 @@ loadAvatars();
                                             )
                                         }}
                                     </h6>
-                                    <span class="text-xs">{{
-                                        format.calculatePercent(
+                                    <span class="validator-share">
+                                        <meter v-if="tab !== 'inactive' && staking.totalPower > 0"
+                                            aria-hidden="true" min="0" :max="staking.totalPower" :value="Number(v.delegator_shares)" />
+                                        {{ format.calculatePercent(
                                             v.delegator_shares,
                                             staking.totalPower
                                         )
@@ -419,12 +343,12 @@ loadAvatars();
                             </td>
                             <!-- 👉 get uptime -->
                             <td
-                                class="text-right text-xs text-error"
+                                class="text-right text-sm validator-uptime" :data-label="$t('module.uptime')"
                             >
                                 {{ uptimeText(v.consensus_pubkey) }}
                             </td>
                             <!-- 👉 commission -->
-                            <td class="text-right text-xs">
+                            <td class="text-right text-sm" :data-label="$t('staking.commission')">
                                 {{
                                     format.formatCommissionRate(
                                         v.commission?.commission_rates?.rate
@@ -432,7 +356,7 @@ loadAvatars();
                                 }}
                             </td>
                             <!-- 👉 Action -->
-                            <td class="text-center">
+                            <td class="text-center validator-actions">
                                 <div
                                     v-if="v.jailed"
                                     class="badge badge-error gap-2 text-white"
@@ -446,26 +370,28 @@ loadAvatars();
                                     <label
                                         v-if="canRedelegate(v.operator_address)"
                                         for="redelegate"
-                                        class="btn btn-xs btn-primary rounded-sm capitalize"
+                                        class="stake-action" role="button" tabindex="0"
+                                        @keydown.enter.prevent="($event.currentTarget as HTMLElement).click()"
+                                        @keydown.space.prevent="($event.currentTarget as HTMLElement).click()"
                                         @click="
                                             dialog.open('redelegate', {
                                                 validator_address:
                                                     v.operator_address,
                                             })
                                         "
-                                        >{{ $t('account.btn_redelegate') }}</label
-                                    >
+                                        >{{ $t('account.btn_redelegate') }}</label>
                                     <label
                                         for="delegate"
-                                        class="btn btn-xs btn-primary rounded-sm capitalize"
+                                        class="stake-action" role="button" tabindex="0"
+                                        @keydown.enter.prevent="($event.currentTarget as HTMLElement).click()"
+                                        @keydown.space.prevent="($event.currentTarget as HTMLElement).click()"
                                         @click="
                                             dialog.open('delegate', {
                                                 validator_address:
                                                     v.operator_address,
                                             })
                                         "
-                                        >{{ $t('account.btn_delegate') }}</label
-                                    >
+                                        >{{ $t('account.btn_delegate') }}<Glyph name="arrow" /></label>
                                 </div>
                             </td>
                         </tr>
@@ -473,8 +399,7 @@ loadAvatars();
                 </table>
             </div>
 
-            <div class="divider"></div>
-            <div class="flex flex-row items-center">
+            <div class="validator-key flex items-center">
                 <div
                     class="text-xs truncate relative py-2 px-4 rounded-md w-fit text-error mr-2"
                 >
@@ -509,9 +434,186 @@ loadAvatars();
   }
 </route>
 
-<style>
-.staking-table.table :where(th, td) {
-    padding: 8px 5px;
-    background: transparent;
+<style scoped>
+.staking-stats, .validator-count, .staking-table {
+    font-variant-numeric: tabular-nums;
+}
+.staking-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 24px 0;
+}
+.staking-stats > div {
+    padding-inline: clamp(16px, 2.2vw, 36px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-inline-start: 1px solid var(--stroke);
+}
+.staking-stats > div:first-child { border: none; }
+.staking-stats dt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.35;
+}
+.staking-stats svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.staking-stats > div:first-child svg { color: var(--green); }
+.staking-stats > div:nth-child(3) svg { color: #ee6775; }
+.staking-stats > div:nth-child(4) svg { color: #9186fc; }
+.staking-stats dd {
+    font-size: clamp(23px, 2.2vw, 31px);
+    line-height: 1.15;
+    font-weight: 720;
+    letter-spacing: -.04em;
+    margin-top: 10px;
+}
+.validator-toolbar, .validator-count, .validator-link, .validator-share, .stake-action {
+    display: flex;
+    align-items: center;
+}
+.validator-toolbar { justify-content: space-between; gap: 8px; padding-block: 20px; }
+.validator-count { gap: 6px; font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
+.validator-count strong { font-size: 18px; color: var(--text-main); letter-spacing: -.035em; }
+.validator-count svg { width: 18px; margin-right: 3px; }
+.validator-list { overflow: hidden; }
+.validator-key { padding: 16px 18px; border-top: 1px solid var(--line); }
+.staking-table td { font-size: 14px; font-weight: 550; }
+.validator-rank, .validator-avatar {
+    display: grid;
+    place-items: center;
+    font-weight: 650;
+    border-radius: 50%;
+}
+.validator-rank {
+    width: 27px;
+    height: 27px;
+    margin: auto;
+    font-size: 12px;
+    background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.validator-link { gap: 12px; max-width: min(300px, 22vw); }
+.validator-avatar {
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    width: 38px;
+    height: 38px;
+    color: var(--accent);
+    background: var(--soft);
+    box-shadow: 0 0 0 1px var(--stroke);
+}
+.validator-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface); opacity: 0; }
+.validator-avatar img.loaded { opacity: 1; }
+.validator-link strong { font-size: 15px; font-weight: 650; letter-spacing: -.018em; }
+.validator-link:hover strong { color: var(--accent); }
+.validator-site, .validator-share { font-size: 12px; font-weight: 450; color: var(--text-secondary); }
+.validator-share { justify-content: flex-end; gap: 8px; line-height: 1.6; }
+.validator-share meter {
+    appearance: none;
+    background: var(--stroke);
+    width: 60px;
+    height: 4px;
+    border: 0;
+    border-radius: 4px;
+}
+.validator-share meter::-webkit-meter-bar { background: var(--stroke); height: 4px; border: 0; border-radius: 4px; }
+.validator-share meter::-webkit-meter-optimum-value { background: var(--bright); border-radius: 4px; }
+.validator-share meter::-moz-meter-bar { background: var(--bright); border-radius: 4px; }
+.stake-action {
+    justify-content: center;
+    gap: 6px;
+    padding: 0 14px;
+    min-height: 36px;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1;
+    color: var(--accent);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--soft)), var(--soft));
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    border-radius: 999px;
+    box-shadow: inset 0 1px #ffffff12;
+    cursor: pointer;
+    transition: color .18s, background-color .18s, box-shadow .18s, transform .18s;
+}
+.stake-action svg { width: 15px; transition: transform .18s; }
+.stake-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) {
+    .stake-action:hover { background: var(--bright); color: #1d1006; box-shadow: 0 4px 16px #fc802b2b; }
+    .stake-action:hover svg { transform: translateX(2px); }
+}
+.stake-action:active { transform: scale(.96); }
+@media (max-width: 1080px) {
+    .staking-table th, .staking-table td { padding: 14px 8px; }
+    .validator-link { gap: 8px; }
+    .staking-stats dt { font-size: 12px; }
+    .validator-actions > div { flex-direction: column; }
+}
+@media (min-width: 821px) and (max-width: 980px) {
+    .staking-table th, .staking-table td { padding-inline: 5px; }
+    .validator-link { max-width: 17vw; }
+    .validator-avatar { width: 30px; height: 30px; }
+    .stake-action { padding-inline: 9px; }
+    .stake-action svg { display: none; }
+}
+@media (max-width: 820px) {
+    .staking-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px 0; row-gap: 22px; }
+    .staking-stats > div:nth-child(odd) { border: none; }
+    .staking-stats dd { margin-top: 6px; }
+    .staking-stats dt { gap: 6px; }
+    .staking-stats svg { width: 16px; height: 16px; }
+    .staking-table, .staking-table tbody { display: block; }
+    .staking-table thead { display: none; }
+    .staking-table tr {
+        display: grid;
+        grid-template-columns: 30px 1.8fr 1fr minmax(22%, auto);
+        align-items: center;
+        padding: 18px 16px;
+        row-gap: 4px;
+    }
+    .staking-table tr + tr { border-top: 1px solid var(--line); }
+    .staking-table tr td { padding: 0; border: none; font-size: 14px; min-width: 0; }
+    .validator-rank { width: 22px; height: 22px; font-size: 11px; margin: 0; }
+    .validator-link { position: relative; max-width: none; margin-right: 8px; padding-left: 42px; }
+    .validator-avatar { position: absolute; left: 0; top: 6px; width: 34px; height: 34px; }
+    .validator-site { display: none; }
+    .validator-share { justify-content: flex-start; }
+    .staking-table td:first-child { grid-row: 1/3; }
+    .staking-table td:nth-child(2) { grid-area: 1/2/2/4; align-self: end; }
+    .staking-table tr .validator-algorithm { grid-area: 2/2/3/4; align-self: start; padding-left: 42px; line-height: 1; }
+    .staking-table .validator-actions { grid-area: 1/4/3/5; justify-self: end; }
+    .staking-table .validator-power { grid-column: 1/3; text-align: left; }
+    .staking-table td h6 { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+    .staking-table td[data-label] { margin-top: 10px; align-self: start; line-height: 20px; }
+    .staking-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--text-secondary);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 16px;
+        margin-bottom: 3px;
+        white-space: normal;
+    }
+    .staking-table .validator-uptime { text-align: center; }
+    .stake-action { min-height: 40px; padding-inline: 12px; }
+}
+@media (max-width: 480px) {
+    .validator-count { gap: 3px; font-size: 13px; }
+    .validator-count strong { font-size: 16px; }
+    .validator-count svg { display: none; }
+    .validator-toolbar { gap: 18px; }
+    .staking-table td[data-label]::before { font-size: 12px; }
+    .validator-toolbar .v-segments { max-width: 255px; }
+}
+@media (max-width: 370px) {
+    .staking-stats > div { padding-inline: 12px; }
+    .staking-table tr { padding-inline: 12px; }
+    .validator-toolbar { gap: 9px; }
+    .staking-table td[data-label]::before { font-size: 11px; }
+    .stake-action svg { display: none; }
 }
 </style>

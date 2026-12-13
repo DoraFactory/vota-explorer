@@ -1,9 +1,10 @@
 {
-  "description": "Reviewed browser SDK for the Dora Vota testnet Explorer.",
+  "description": "Pinned testnet SDK with SLH-DSA and pending recovery cancellation for the Chrome Web Store signer.",
   "source_repository": "https://github.com/DoraFactory/pqcauth-client",
   "files": {
-    "explorer.js": "7fbba48a5ea1757c7663b1b9d216408aac14dae08cbb153869a5c97a7881f7ab",
-    "explorer.d.ts": "8868bebd76a361b371392a01ed5720bc6cedc4b2e267250a62b19ad9528c8765"
+    "explorer.js": "58e76a23575a7ad3caf7b0698251842f853e1cd03f9e0e4e0e3575dcb36ecea3",
+    "explorer.d.ts": "cf2a2e0d7cef6bf972e4e206fa60e61cb7020ecff26acf8beb6f3406c15bf99f"
   },
-  "source_commit": "efd5b3e25714448f105fd47cbdd5a80ad36e5c10"
+  "source_commit": "b5c872215c58ab79d337ef3bc4e8dd9e03acea21",
+  "lock_sha256": "203c0ddfc3272ec2d4f13073ec43259318803b7d30d2bb8561cc45bd076118ec"
 }

@@ -42,13 +42,24 @@ export function operatorAddressToAccount(operAddress?: string) {
   return toBech32(prefix.replace('valoper', ''), data);
 }
 
+// Only use the staking module's consensus_pubkey type, independent of wallet keys.
+export function consensusKeyAlgorithm(pubkey?: { '@type'?: string } | null) {
+  switch (pubkey?.['@type']) {
+    case '/cosmos.crypto.ed25519.PubKey': return 'Ed25519';
+    case '/cosmos.crypto.mldsa65.PubKey': return 'ML-DSA-65';
+    case '/cosmos.crypto.secp256k1.PubKey': return 'secp256k1';
+    default: return null;
+  }
+}
+
 export function consensusPubkeyToHexAddress(consensusPubkey?: {
   '@type': string;
   key: string;
 }) {
   if (!consensusPubkey) return '';
   let raw = '';
-  if (consensusPubkey['@type'] === '/cosmos.crypto.ed25519.PubKey') {
+  if (consensusPubkey['@type'] === '/cosmos.crypto.ed25519.PubKey' ||
+      consensusPubkey['@type'] === '/cosmos.crypto.mldsa65.PubKey') {
     const pubkey = fromBase64(consensusPubkey.key);
     if (pubkey) return toHex(sha256(pubkey)).slice(0, 40).toUpperCase();
   }

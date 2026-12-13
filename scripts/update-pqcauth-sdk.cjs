@@ -24,6 +24,7 @@ try {
     manifest.files[name] = createHash('sha256').update(bytes).digest('hex');
   }
   manifest.source_commit = revision;
+  manifest.lock_sha256 = createHash('sha256').update(fs.readFileSync(path.join(tmp, 'package-lock.json'))).digest('hex');
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

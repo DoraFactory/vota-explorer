@@ -1,69 +1,27 @@
-<script lang="ts" setup>
-import { useFormatter } from '@/stores';
+<script setup lang="ts">
+import { computed } from 'vue';
 import type { Tally } from '@/types';
-import { computed } from '@vue/reactivity';
-import type { PropType } from 'vue';
-
-const props = defineProps({
-  tally: { type: Object as PropType<Tally> },
-  pool: {
-    type: Object as PropType<{
-      not_bonded_tokens: string;
-      bonded_tokens: string;
-    }>,
-  },
-});
-const total = computed(() => props.pool?.bonded_tokens);
-const format = useFormatter();
-const yes = computed(() =>
-  format.calculatePercent(props.tally?.yes, total.value)
-);
-const no = computed(() =>
-  format.calculatePercent(props.tally?.no, total.value)
-);
-const abstain = computed(() =>
-  format.calculatePercent(props.tally?.abstain, total.value)
-);
-const veto = computed(() =>
-  format.calculatePercent(props.tally?.no_with_veto, total.value)
-);
+import { voteShares } from './explorer/voteShares';
+const props = defineProps<{ tally?: Tally }>();
+const shares = computed(() => voteShares(props.tally));
+const labels = ['yes', 'no', 'veto', 'abstain'];
 </script>
-
 <template>
-  <div class="progress rounded-[3px] h-6 text-xs flex items-center">
-    <div
-      class="h-6 bg-yes flex items-center pl-2 text-white overflow-hidden"
-      :style="`width: ${yes}`"
-      :title="yes"
-    >
-      {{ yes }}
-    </div>
-    <div
-      class="h-6 bg-no flex items-center text-white overflow-hidden"
-      :style="`width: ${no}`"
-      :title="no"
-    >
-      {{ no }}
-    </div>
-    <div
-      class="h-6 bg-[#B71C1C] flex items-center text-white overflow-hidden"
-      :style="`width: ${veto};`"
-      :title="veto"
-    >
-      {{ veto }}
-    </div>
-    <div
-      class="h-6 bg-secondary flex items-center text-white overflow-hidden"
-      :style="`width: ${abstain}`"
-      :title="abstain"
-    >
-      {{ abstain }}
+  <div v-if="shares" class="vote-shares">
+    <div>{{ $t('explorer.yesShare') }} <strong>{{ shares[0].toFixed(2) }}%</strong></div>
+    <div class="vote-track" role="img" :aria-label="shares.map((n,i) => $t('explorer.' + labels[i]) + ' ' + n.toFixed(2) + '%').join(', ')">
+      <span v-for="(n, i) of shares" :key="labels[i]" :style="{width:n + '%'}"
+        :title="$t('explorer.' + labels[i]) + ' ' + n.toFixed(2) + '%'" />
     </div>
   </div>
+  <span v-else>—</span>
 </template>
 <style scoped>
-.progress {
-  overflow: hidden;
-  background-color: rgba(128, 128, 128, 0.178);
-}
+.vote-shares { display:grid; gap:8px; color:var(--text-secondary); font-size:13px; font-weight:500; }
+.vote-shares strong { float:right; color:var(--text-main); font-weight:650; font-variant-numeric:tabular-nums; }
+.vote-track { height:6px; border-radius:5px; overflow:hidden; display:flex; background:var(--raised); }
+.vote-track span { background:linear-gradient(100deg,color-mix(in srgb, var(--green) 78%, #258886),var(--green)); }
+.vote-track span:nth-child(2) { background:#fa6f67; }
+.vote-track span:nth-child(3) { background:#c44361; }
+.vote-track span:nth-child(4) { background:#777989; }
 </style>

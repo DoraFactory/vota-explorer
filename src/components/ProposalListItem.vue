@@ -2,7 +2,6 @@
 import {
   useBlockchain,
   useFormatter,
-  useStakingStore,
   useTxDialog,
 } from '@/stores';
 import { select } from '@/components/dynamic/index';
@@ -16,7 +15,7 @@ defineProps({
 });
 
 const format = useFormatter();
-const staking = useStakingStore();
+
 const chain = useBlockchain();
 function showType(v: string) {
   if (v) {
@@ -31,202 +30,33 @@ const statusMap: Record<string, string> = {
   PROPOSAL_STATUS_REJECTED: 'REJECTED',
   PROPOSAL_STATUS_DEPOSIT_PERIOD: 'DEPOSIT'
 };
-const voterStatusMap: Record<string, string> = {
-  VOTE_OPTION_NO_WITH_VETO: '',
-  VOTE_OPTION_YES: 'success',
-  VOTE_OPTION_NO: 'error',
-  VOTE_OPTION_ABSTAIN: 'warning',
-};
-
 const proposalInfo = ref();
+function showDetails(item: unknown) {
+  proposalInfo.value = item;
+  document.getElementById('proposal-detail-modal')?.click();
+}
 </script>
 <template>
-  <div class="bg-white dark:bg-[#28334e] rounded text-sm">
-    <table class="table-compact w-full table-fixed hidden lg:!table">
-      <tbody>
-        <tr v-for="(item, index) in proposals?.proposals" :key="index">
-          <td class="px-4 w-20">
-            <label
-              for="proposal-detail-modal"
-              class="text-main text-base hover:text-indigo-400 cursor-pointer"
-              @click="proposalInfo = item"
-            >
-              #{{ item?.proposal_id }}</label
-            >
-          </td>
-          <td class="w-full">
-            <div>
-              <RouterLink
-                :to="`/${chain.chainName}/gov/${item?.proposal_id}`"
-                class="text-main text-base mb-1 block hover:text-indigo-400 truncate"
-              >
-                {{ item?.content?.title || item?.title }}
-              </RouterLink>
-              <div
-                v-if="item.content"
-                class="bg-[#f6f2ff] text-[#9c6cff] dark:bg-gray-600 dark:text-gray-300 inline-block rounded-full px-2 py-[1px] text-xs mb-1"
-              >
-                {{ showType(item.content['@type']) }}
-              </div>
-            </div>
-          </td>
-          <td class="w-60">
-            <ProposalProcess
-              :pool="staking.pool"
-              :tally="item.final_tally_result"
-            ></ProposalProcess>
-          </td>
-          <td class="w-36">
-            <div class="pl-4">
-              <div
-                class="flex items-center"
-                :class="
-                  statusMap?.[item?.status] === 'PASSED'
-                    ? 'text-yes'
-                    : statusMap?.[item?.status] === 'REJECTED'
-                    ? 'text-no'
-                    : 'text-info'
-                "
-              >
-                <div
-                  class="w-1 h-1 rounded-full mr-2"
-                  :class="
-                    statusMap?.[item?.status] === 'PASSED'
-                      ? 'bg-yes'
-                      : statusMap?.[item?.status] === 'REJECTED'
-                      ? 'bg-no'
-                      : 'bg-info'
-                  "
-                ></div>
-                <div class="text-xs">
-                  {{ statusMap?.[item?.status] || item?.status }}
-                </div>
-              </div>
-              <div
-                class="truncate col-span-2 md:!col-span-1 text-xs text-gray-500 dark:text-gray-400 text-right md:!flex md:!justify-start"
-              >
-                {{ format.toDay(item.voting_end_time, 'from') }}
-              </div>
-            </div>
-          </td>
-
-          <td v-if="statusMap?.[item?.status] === 'VOTING'" class="w-40">
-            <div class="">
-              <label
-                for="vote"
-                class="btn btn-xs btn-primary rounded-sm"
-                @click="
-                  dialog.open('vote', {
-                    proposal_id: item?.proposal_id,
-                  })
-                "
-              >
-                <span v-if="item?.voterStatus !== 'VOTE_OPTION_NO_WITH_VETO'">{{
-                  item?.voterStatus?.replace('VOTE_OPTION_', '')
-                }}</span>
-
-                <span v-else>Vote</span>
-              </label>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div class="lg:!hidden">
-      <div
-        v-for="(item, index) in proposals?.proposals"
-        :key="index"
-        class="px-4 py-4"
-      >
-        <div
-          class="text-main text-base mb-1 flex justify-between hover:text-indigo-400"
-        >
-          <RouterLink
-            :to="`/${chain.chainName}/gov/${item?.proposal_id}`"
-            class="flex-1 w-0 truncate mr-4"
-            >{{ item?.content?.title || item?.title }}</RouterLink
-          >
-          <label
-            for="proposal-detail-modal"
-            class="text-main text-base hover:text-indigo-400 cursor-pointer"
-            @click="proposalInfo = item"
-          >
-            #{{ item?.proposal_id }}</label
-          >
-        </div>
-
-        <div class="grid grid-cols-4 mt-2 mb-2">
-          <div class="col-span-2">
-            <div
-              v-if="item.content"
-              class="bg-[#f6f2ff] text-[#9c6cff] dark:bg-gray-600 dark:text-gray-300 inline-block rounded-full px-2 py-[1px] text-xs mb-1"
-            >
-              {{ showType(item.content['@type']) }}
-            </div>
-          </div>
-
-          <div
-            class="truncate text-xs text-gray-500 dark:text-gray-400 flex items-center justify-end"
-          >
-            {{ format.toDay(item.voting_end_time, 'from') }}
-          </div>
-        </div>
-
-        <div>
-          <ProposalProcess
-            :pool="staking.pool"
-            :tally="item.final_tally_result"
-          ></ProposalProcess>
-        </div>
-
-        <div class="mt-4" v-if="statusMap?.[item?.status] === 'VOTING'">
-          <div class="flex justify-between">
-            <div
-              class="flex items-center"
-              :class="
-                statusMap?.[item?.status] === 'PASSED'
-                  ? 'text-yes'
-                  : statusMap?.[item?.status] === 'REJECTED'
-                  ? 'text-no'
-                  : 'text-info'
-              "
-            >
-              <div
-                class="w-1 h-1 rounded-full mr-2"
-                :class="
-                  statusMap?.[item?.status] === 'PASSED'
-                    ? 'bg-yes'
-                    : statusMap?.[item?.status] === 'REJECTED'
-                    ? 'bg-no'
-                    : 'bg-info'
-                "
-              ></div>
-              <div class="text-xs flex items-center">
-                {{ statusMap?.[item?.status] || item?.status }}
-              </div>
-            </div>
-            <label
-              for="vote"
-              class="btn btn-xs btn-primary rounded-sm"
-              @click="
-                dialog.open('vote', {
-                  proposal_id: item?.proposal_id,
-                })
-              "
-            >
-              <span v-if="item?.voterStatus !== 'VOTE_OPTION_NO_WITH_VETO'">{{
-                item?.voterStatus?.replace('VOTE_OPTION_', '')
-              }}</span>
-
-              <span v-else>Vote</span></label
-            >
-           
-          </div>
-        </div>
+  <div class="v-card proposals">
+    <div class="empty" v-if="proposals?.proposals?.length === 0">{{ $t('explorer.noProposals') }}</div>
+    <article v-for="item in proposals?.proposals" :key="item.proposal_id">
+      <button class="proposal-id" @click="showDetails(item)">#{{ item.proposal_id }}</button>
+      <div class="proposal-name">
+        <RouterLink :to="'/' + chain.chainName + '/gov/' + item.proposal_id">
+          {{ item.content?.title || item.title }}
+        </RouterLink>
+        <small v-if="item.content">{{ showType(item.content['@type']) }}</small>
       </div>
-    </div>
-
+      <ProposalProcess :tally="item.final_tally_result" />
+      <div class="proposal-state">
+        <span class="status" :class="statusMap[item.status]">{{ statusMap[item.status] ? $t('gov.proposal_statuses.' + item.status) : item.status }}</span>
+        <small>{{ format.toDay(item.voting_end_time, 'date') }}</small>
+      </div>
+      <label v-if="statusMap[item.status] === 'VOTING'" for="vote" class="btn btn-sm btn-primary"
+        @click="dialog.open('vote', { proposal_id: item.proposal_id })">
+        {{ item.voterStatus?.replace('VOTE_OPTION_', '') || $t('gov.btn_vote') }}
+      </label>
+    </article>
     <input type="checkbox" id="proposal-detail-modal" class="modal-toggle" />
     <label for="proposal-detail-modal" class="modal">
       <label class="modal-box !w-11/12 !max-w-5xl" for="">
@@ -235,7 +65,7 @@ const proposalInfo = ref();
           class="btn btn-sm btn-circle absolute right-2 top-2"
           >✕</label
         >
-        <h3 class="font-bold text-lg">Description</h3>
+        <h3 class="font-bold text-lg pr-9">{{ proposalInfo?.content?.title || proposalInfo?.title }}</h3>
         <p class="py-4">
           <Component
             v-if="proposalInfo?.content?.description || proposalInfo?.summary"
@@ -248,3 +78,41 @@ const proposalInfo = ref();
     </label>
   </div>
 </template>
+
+<style scoped>
+.v-card .proposals { border:none; box-shadow:none; }
+article:first-of-type { border-radius:20px 20px 0 0; }
+article:last-of-type { border-radius:0 0 20px 20px; }
+article { display:grid; align-items:center; gap:24px; grid-template-columns:56px minmax(0,1fr) 21% 120px; padding:22px 24px; }
+article:has(> .btn) { grid-template-columns:56px minmax(0,1fr) 21% 120px auto; }
+article+article { border-top:1px solid var(--line); }
+article:hover { background:var(--bg-active); }
+.proposal-name a { font-size:16px; font-weight:645; line-height:1.4; overflow-wrap:anywhere; }
+.proposal-id { color:var(--accent); background:var(--soft); border-radius:12px; font-size:14px; padding:7px 4px; font-weight:670;
+  font-variant-numeric:tabular-nums; border:1px solid color-mix(in srgb,var(--accent) 15%,transparent); }
+.proposal-id:hover { transform:translateY(-1px); border-color:var(--accent); }
+.proposal-id:active { transform:scale(.97); }
+.proposal-name a:hover { color:var(--accent); }
+small { font-size:12px; display:block; margin-top:4px; color:var(--muted); }
+.proposal-state { text-align:right; font-size:13px; }
+.status {
+  color:var(--accent); background:color-mix(in srgb,currentColor 10%,transparent);
+  display:inline-flex; align-items:center; gap:6px; padding:3px 10px;
+  font-size:12px; font-weight:620; border-radius:20px;
+}
+.status::before { content:''; width:6px; height:6px; background:currentColor; border-radius:50%; }
+.proposal-state .PASSED { color:var(--green); }
+.proposal-state .REJECTED { color:#ef6464; }
+.empty { padding:50px 20px; text-align:center; color:var(--muted); }
+@media(max-width:850px) {
+  article, article:has(> .btn) { grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:18px; }
+  .proposal-state { display:flex; flex-direction:row-reverse; gap:10px; align-items:center; }
+  .proposal-state small { margin:0; }
+  article:not(:has(> .btn)) :deep(.vote-shares) { grid-column:1/-1; }
+  .proposal-id { justify-self:start; padding:4px 10px; }
+  .proposal-state { grid-area:1/2; }
+  .proposal-name { grid-column:1/-1; }
+  .proposal-name a { font-size:16px; }
+  .status { max-width:110px; text-align:left; }
+}
+</style>

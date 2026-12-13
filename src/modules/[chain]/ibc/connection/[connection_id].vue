@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { formatSeconds } from '@/libs/utils';
+import { durationLabel } from '@/components/explorer/duration';
+import { useI18n } from 'vue-i18n';
 import { useBaseStore, useBlockchain, useFormatter } from '@/stores';
 import { type Connection, type ClientState, type Channel, PageRequest, type TxResponse, type PaginatedTxs } from '@/types';
 import { computed, onMounted } from 'vue';
@@ -12,6 +13,7 @@ const props = defineProps(['chain', 'connection_id']);
 const chainStore = useBlockchain();
 const baseStore = useBaseStore();
 const format = useFormatter();
+const { locale } = useI18n();
 const ibcStore = useIBCModule()
 const conn = ref({} as Connection);
 const clientState = ref({} as { client_id: string; client_state: ClientState });
@@ -92,47 +94,35 @@ function color(v: string) {
   }
   return 'warning';
 }
+function displayHeight(value?: ClientState['latest_height']) {
+  return value ? value.revision_number + '-' + value.revision_height : '—';
+}
 </script>
 <template>
   <div class="">
-    <div class="px-4 pt-3 pb-4 bg-base-200 rounded mb-4 shadow ">
-      <div class="mx-auto max-w-7xl px-6 lg:!px-8">
-        <dl class="grid grid-cols-1 gap-x-6 text-center lg:!grid-cols-3">
-          <div class="mx-auto flex items-center">
-            <div>
-              <div class="order-first text-3xl font-semibold tracking-tight text-main mb-1">
-                {{ baseStore.latest?.block?.header?.chain_id }}
-              </div>
-              <div class="text-sm text-gray-500 dark:text-gray-400">
-                {{ conn.client_id }} {{ props.connection_id }}
-              </div>
-            </div>
-          </div>
-          <div class="mx-auto flex items-center">
-            <div :class="{ 'text-success': conn.state?.indexOf('_OPEN') > -1 }">
-              <span class="text-lg rounded-full">&#x21cc;</span>
-              <div class=" text-c">
-                {{ conn.state }}
-              </div>
-            </div>
-          </div>
-          <div class="mx-auto">
-            <div class="order-first text-3xl font-semibold tracking-tight text-main mb-2">
-              {{ clientState.client_state?.chain_id }}
-            </div>
-            <div class="text-sm text-gray-500 dark:text-gray-400">
-              {{ conn.counterparty?.connection_id }} {{ clientState.client_id }}
-            </div>
-          </div>
-        </dl>
+    <div class="v-card ibc-route mb-5">
+      <div>
+        <strong>{{ baseStore.latest?.block?.header?.chain_id }}</strong>
+        <span>{{ conn.client_id }}</span><span>{{ props.connection_id }}</span>
+      </div>
+      <div class="route-state" :class="{ 'text-success': conn.state?.indexOf('_OPEN') > -1 }">
+        <svg viewBox="0 0 80 28" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 9h70l-7-7M75 19H5l7 7" />
+        </svg>
+        {{ conn.state?.replace('STATE_', '') }}
+      </div>
+      <div>
+        <strong>{{ clientState.client_state?.chain_id }}</strong>
+        <span>{{ conn.counterparty?.connection_id }}</span><span>{{ clientState.client_id }}</span>
       </div>
     </div>
 
     <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
-      <h2 class="card-title mb-4 overflow-hidden">{{ $t('ibc.title_2') }}<span class="ml-2 text-sm">{{
+      <h2 class="card-title mb-4 flex-wrap break-all">{{ $t('ibc.title_2') }}<span class="text-xs text-secondary font-normal">{{
         clientState.client_state?.['@type'] }}</span></h2>
       <div class="overflow-x-auto grid grid-cols-1 md:grid-cols-2 gap-4">
-        <table class="table table-sm capitalize">
+        <table class="table table-sm">
           <thead class="bg-base-200">
             <tr>
               <td colspan="3">{{ $t('ibc.trust_parameters') }}</td>
@@ -149,27 +139,27 @@ function color(v: string) {
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.trusting_period') }}:</td>
-              <td>{{ formatSeconds(clientState.client_state?.trusting_period) }}</td>
+              <td>{{ durationLabel(clientState.client_state?.trusting_period, locale) }}</td>
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.unbonding_period') }}:</td>
-              <td>{{ formatSeconds(clientState.client_state?.unbonding_period) }}</td>
+              <td>{{ durationLabel(clientState.client_state?.unbonding_period, locale) }}</td>
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.max_clock_drift') }}:</td>
-              <td>{{ formatSeconds(clientState.client_state?.max_clock_drift) }}</td>
+              <td>{{ durationLabel(clientState.client_state?.max_clock_drift, locale) }}</td>
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.frozen_height') }}:</td>
-              <td>{{ clientState.client_state?.frozen_height }}</td>
+              <td>{{ displayHeight(clientState.client_state?.frozen_height) }}</td>
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.latest_height') }}:</td>
-              <td>{{ clientState.client_state?.latest_height }}</td>
+              <td>{{ displayHeight(clientState.client_state?.latest_height) }}</td>
             </tr>
           </tbody>
         </table>
-        <table class="table table-sm text-sm w-full capitalize">
+        <table class="table table-sm text-sm w-full">
           <thead class="bg-base-200">
             <tr>
               <td colspan="2">{{ $t('ibc.upgrade_parameters') }}</td>
@@ -190,7 +180,7 @@ function color(v: string) {
             </tr>
             <tr>
               <td class="w-52">{{ $t('ibc.upgrade_path') }}:</td>
-              <td class="text-right">{{ clientState.client_state?.upgrade_path.join(', ') }}</td>
+              <td class="text-right">{{ clientState.client_state?.upgrade_path?.join(', ') }}</td>
             </tr>
           </tbody>
         </table>
@@ -308,3 +298,33 @@ function color(v: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.ibc-route {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center;
+  gap:20px; padding:32px 18px; text-align:center; font-size:13px;
+  color:var(--text-secondary); overflow-wrap:anywhere;
+  background:radial-gradient(ellipse at 50% 140%,var(--soft),transparent 70%), var(--surface);
+}
+.ibc-route strong { display:block; font-size:26px; font-weight:720; letter-spacing:-.03em; color:var(--text-main); }
+.ibc-route span { display:inline-block; max-width:100%; }
+.ibc-route span+span::before { content:'·'; margin:0 6px; }
+.route-state { display:grid; place-items:center; gap:8px; font-weight:700; font-size:12px; letter-spacing:.04em; }
+.route-state svg { width:76px; }
+.route-state.text-success { color:var(--green); }
+.table-sm thead td { background:var(--bg-active); border-radius:10px; }
+@media (max-width:760px) {
+  .ibc-route { gap:6px; padding:22px 10px; font-size:11px; }
+  .ibc-route span+span::before { content:none; }
+  .table-sm td:first-child { width:46%; }
+  .table-sm td { white-space:normal; overflow-wrap:anywhere; }
+  .ibc-route strong { font-size:clamp(15px,4.7vw,21px); margin-bottom:5px; }
+  .ibc-route span { display:block; font-size:11px; }
+  .route-state { font-size:10px; gap:6px; }
+  .route-state svg { width:36px; }
+}
+.vota-page .table-sm td { padding:14px 12px; }
+.table-sm td:first-child { color:var(--text-secondary); }
+.table-sm td:not(:first-child) { text-align:right; }
+.table-sm thead td { font-weight:500; text-align:left; }
+</style>

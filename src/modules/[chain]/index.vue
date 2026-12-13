@@ -8,15 +8,14 @@ import {
   useFormatter,
   useTxDialog,
   useWalletStore,
-  useStakingStore,
   useParamStore,
 } from '@/stores';
-import { onMounted, ref, watch } from 'vue';
+import { watch, ref } from 'vue';
 import { useIndexModule, colorMap } from './indexStore';
 import { computed } from '@vue/reactivity';
 
-import CardStatisticsVertical from '@/components/CardStatisticsVertical.vue';
 import AccountQueryNotice from '@/components/AccountQueryNotice.vue';
+import NetworkOverview from '@/components/explorer/NetworkOverview.vue';
 import ProposalListItem from '@/components/ProposalListItem.vue';
 import ArrayObjectElement from '@/components/dynamic/ArrayObjectElement.vue'
 
@@ -27,29 +26,21 @@ const store = useIndexModule();
 const walletStore = useWalletStore();
 const format = useFormatter();
 const dialog = useTxDialog();
-const stakingStore = useStakingStore();
+
 const paramStore = useParamStore()
 const coinInfo = computed(() => {
   return store.coinInfo;
 });
 
-onMounted(() => {
+watch(() => blockchain.chainName, () => {
   store.loadDashboard();
-  paramStore.handleAbciInfo()
-  // if(!(coinInfo.value && coinInfo.value.name)) {
-  // }
-});
-watch(() => [walletStore.currentAddress, blockchain.endpoint.address], () => walletStore.loadMyAsset(), { immediate: true });
-const ticker = computed(() => store.coinInfo.tickers[store.tickerIndex]);
+  paramStore.handleAbciInfo();
+}, { immediate: true });
+watch(() => [walletStore.currentAddress, blockchain.endpoint?.address], () => {
+  walletStore.loadMyAsset();
+}, { immediate: true });
+const ticker = computed(() => store.coinInfo.tickers?.[store.tickerIndex]);
 
-const currName = ref("")
-blockchain.$subscribe((m, s) => {
-  if (s.chainName !== currName.value) {
-    currName.value = s.chainName
-    store.loadDashboard();
-    paramStore.handleAbciInfo()
-  }
-});
 function shortName(name: string, id: string) {
   return name.toLowerCase().startsWith('ibc/') ||
     name.toLowerCase().startsWith('0x')
@@ -121,7 +112,126 @@ const amount = computed({
 
 <template>
   <div>
-    <div v-if="coinInfo && coinInfo.name" class="bg-base-100 rounded shadow mb-4">
+    <NetworkOverview />
+    <div class="v-card mt-4" v-if="walletStore.currentAddress">
+      <div class="v-card-head">
+        <span class="truncate font-mono" >{{ walletStore.currentAddress }}</span>
+        <RouterLink v-if="walletStore.currentAddress"
+          class="float-right text-sm cursor-pointert link link-primary no-underline font-medium"
+          :to="`/${chain}/account/${walletStore.currentAddress}`">{{ $t('index.more') }}</RouterLink>
+      </div>
+      <AccountQueryNotice class="px-4" :state="walletStore.assetState" :subject="$t('account.assets')" @retry="walletStore.loadMyAsset()" />
+      <div v-if="walletStore.assetState === 'ready'" class="grid grid-cols-2 md:!grid-cols-4 gap-3 px-4 pb-5 break-words">
+        <div class="bg-active rounded-xl px-4 py-3">
+          <div class="text-sm text-secondary mb-1">{{ $t('account.balance') }}</div>
+          <div class="text-lg font-semibold text-main">
+            {{ format.formatToken(walletStore.balanceOfStakingToken) }}
+          </div>
+          <div class="text-sm" :class="color">
+            {{ format.dollarValue(walletStore.balanceOfStakingToken) }}
+          </div>
+        </div>
+        <div class="bg-active rounded-xl px-4 py-3">
+          <div class="text-sm text-secondary mb-1">{{ $t('module.staking') }}</div>
+          <div class="text-lg font-semibold text-main">
+            {{ format.formatToken(walletStore.stakingAmount) }}
+          </div>
+          <div class="text-sm" :class="color">
+            {{ format.dollarValue(walletStore.stakingAmount) }}
+          </div>
+        </div>
+        <div class="bg-active rounded-xl px-4 py-3">
+          <div class="text-sm text-secondary mb-1">{{ $t('index.reward') }}</div>
+          <div class="text-lg font-semibold text-main">
+            {{ format.formatToken(walletStore.rewardAmount) }}
+          </div>
+          <div class="text-sm" :class="color">
+            {{ format.dollarValue(walletStore.rewardAmount) }}
+          </div>
+        </div>
+        <div class="bg-active rounded-xl px-4 py-3">
+          <div class="text-sm text-secondary mb-1">{{ $t('index.unbonding') }}</div>
+          <div class="text-lg font-semibold text-main">
+            {{ format.formatToken(walletStore.unbondingAmount) }}
+          </div>
+          <div class="text-sm" :class="color">
+            {{ format.dollarValue(walletStore.unbondingAmount) }}
+          </div>
+        </div>
+      </div>
+
+      <div v-if="walletStore.assetState === 'ready' && walletStore.delegations.length > 0" class="px-4 pb-4 overflow-auto">
+        <table class="table table-compact w-full table-zebra">
+          <thead>
+            <tr>
+              <th>{{ $t('account.validator') }}</th>
+              <th>{{ $t('account.delegations') }}</th>
+              <th>{{ $t('account.rewards') }}</th>
+              <th>{{ $t('staking.actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(item, index) in walletStore.delegations" :key="index">
+              <td>
+                <RouterLink class="link link-primary no-underline" :to="`/${chain}/staking/${item?.delegation?.validator_address}`">
+                {{
+                  format.validatorFromBech32(
+                    item?.delegation?.validator_address
+                  )
+                }}
+                </RouterLink>
+              </td>
+              <td>{{ format.formatToken(item?.balance) }}</td>
+              <td>
+                {{
+                  format.formatTokens(
+                    walletStore?.rewards?.rewards?.find(
+                      (el) =>
+                        el?.validator_address ===
+                        item?.delegation?.validator_address
+                    )?.reward)
+                }}
+              </td>
+              <td>
+                <div>
+                  <label for="delegate" class="btn !btn-xs !btn-primary btn-ghost rounded-sm mr-2"
+                    @click="dialog.open('delegate', { validator_address: item.delegation.validator_address }, updateState)">
+                    {{ $t('account.btn_delegate') }}
+                  </label>
+                  <label for="withdraw" class="btn !btn-xs !btn-primary btn-ghost rounded-sm"
+                    @click="dialog.open('withdraw', { validator_address: item.delegation.validator_address }, updateState)">
+                    {{ $t('index.btn_withdraw_reward') }}
+                  </label>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- <div class="grid grid-cols-3 gap-4 px-4 pb-6 mt-4"> -->
+      <div class="grid grid-cols-2 gap-4 px-4 pb-6 mt-4">
+        <!-- <label for="PingTokenConvert" class="btn btn-primary text-white">{{ $t('index.btn_swap') }}</label> -->
+        <label for="send" class="btn btn-primary" @click="dialog.open('send', {}, updateState)">{{ $t('account.btn_send') }}</label>
+        <label for="delegate" class="btn btn-outline"
+          @click="dialog.open('delegate', {}, updateState)">{{ $t('account.btn_delegate') }}</label>
+        <RouterLink to="/wallet/receive" class="btn btn-outline hidden">{{ $t('index.receive') }}</RouterLink>
+      </div>
+      <Teleport to="body">
+        <ping-token-convert :chain-name="blockchain?.current?.prettyName" :endpoint="blockchain?.endpoint?.address"
+          :hd-path="walletStore?.connectedWallet?.hdPath"></ping-token-convert>
+      </Teleport>
+    </div>
+
+    <section v-if="blockchain.supportModule('governance')" class="v-card mt-5">
+      <div class="v-card-head">
+        <h2>{{ $t('index.active_proposals') }}</h2>
+        <RouterLink class="v-link" :to="'/' + chain + '/gov'">{{ $t('module.governance') }} →</RouterLink>
+      </div>
+      <ProposalListItem v-if="store.proposals?.proposals?.length" :proposals="store.proposals" />
+      <p v-else-if="store.proposals?.proposals" class="px-6 pb-6 text-secondary">{{ $t('index.no_active_proposals') }}</p>
+    </section>
+    <div v-if="coinInfo && coinInfo.name && ticker?.converted_last" class="bg-base-100 rounded shadow mt-4">
       <div class="grid grid-cols-2 md:grid-cols-3 p-4">
         <div class="col-span-2 md:col-span-1">
           <div class="text-xl font-semibold text-main">
@@ -251,150 +361,18 @@ const amount = computed({
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 md:!grid-cols-3 lg:!grid-cols-6">
-      <div v-for="(item, key) in store.stats" :key="key">
-        <CardStatisticsVertical v-bind="item" />
+    <details class="v-card mt-5">
+      <summary class="p-6 cursor-pointer font-semibold">{{ $t('index.app_versions') }}</summary>
+      <div class="px-5 pb-5 overflow-auto">
+        <ArrayObjectElement :value="paramStore.appVersion?.items" :thead="false" />
       </div>
-    </div>
-
-    <div v-if="blockchain.supportModule('governance')" class="bg-base-100 rounded mt-4 shadow">
-      <div class="px-4 pt-4 pb-2 text-lg font-semibold text-main">
-        {{ $t('index.active_proposals') }}
+    </details>
+    <details v-if="!store.coingeckoId" class="v-card mt-5">
+      <summary class="p-6 cursor-pointer font-semibold">{{ $t('index.node_info') }}</summary>
+      <div class="px-5 pb-5 overflow-auto">
+        <ArrayObjectElement :value="paramStore.nodeVersion?.items" :thead="false" />
       </div>
-      <div class="px-4 pb-4">
-        <ProposalListItem :proposals="store?.proposals" />
-      </div>
-      <div class="pb-8 text-center" v-if="store.proposals?.proposals?.length === 0">
-        {{ $t('index.no_active_proposals') }}
-      </div>
-    </div>
-
-    <div class="bg-base-100 rounded mt-4 shadow">
-      <div class="flex justify-between px-4 pt-4 pb-2 text-lg font-semibold text-main">
-        <span class="truncate" >{{ walletStore.currentAddress || 'Not Connected' }}</span>
-        <RouterLink v-if="walletStore.currentAddress"
-          class="float-right text-sm cursor-pointert link link-primary no-underline font-medium"
-          :to="`/${chain}/account/${walletStore.currentAddress}`">{{ $t('index.more') }}</RouterLink>
-      </div>
-      <AccountQueryNotice v-if="walletStore.currentAddress" class="px-4" :state="walletStore.assetState" :subject="$t('account.assets')" @retry="walletStore.loadMyAsset()" />
-      <div v-if="walletStore.currentAddress && walletStore.assetState === 'ready'" class="grid grid-cols-1 md:!grid-cols-4 auto-cols-auto gap-4 px-4 pb-6">
-        <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
-          <div class="text-sm mb-1">{{ $t('account.balance') }}</div>
-          <div class="text-lg font-semibold text-main">
-            {{ format.formatToken(walletStore.balanceOfStakingToken) }}
-          </div>
-          <div class="text-sm" :class="color">
-            {{ format.dollarValue(walletStore.balanceOfStakingToken) }}
-          </div>
-        </div>
-        <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
-          <div class="text-sm mb-1">{{ $t('module.staking') }}</div>
-          <div class="text-lg font-semibold text-main">
-            {{ format.formatToken(walletStore.stakingAmount) }}
-          </div>
-          <div class="text-sm" :class="color">
-            {{ format.dollarValue(walletStore.stakingAmount) }}
-          </div>
-        </div>
-        <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
-          <div class="text-sm mb-1">{{ $t('index.reward') }}</div>
-          <div class="text-lg font-semibold text-main">
-            {{ format.formatToken(walletStore.rewardAmount) }}
-          </div>
-          <div class="text-sm" :class="color">
-            {{ format.dollarValue(walletStore.rewardAmount) }}
-          </div>
-        </div>
-        <div class="bg-gray-100 dark:bg-[#373f59] rounded-sm px-4 py-3">
-          <div class="text-sm mb-1">{{ $t('index.unbonding') }}</div>
-          <div class="text-lg font-semibold text-main">
-            {{ format.formatToken(walletStore.unbondingAmount) }}
-          </div>
-          <div class="text-sm" :class="color">
-            {{ format.dollarValue(walletStore.unbondingAmount) }}
-          </div>
-        </div>
-      </div>
-
-      <div v-if="walletStore.assetState === 'ready' && walletStore.delegations.length > 0" class="px-4 pb-4 overflow-auto">
-        <table class="table table-compact w-full table-zebra">
-          <thead>
-            <tr>
-              <th>{{ $t('account.validator') }}</th>
-              <th>{{ $t('account.delegations') }}</th>
-              <th>{{ $t('account.rewards') }}</th>
-              <th>{{ $t('staking.actions') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(item, index) in walletStore.delegations" :key="index">
-              <td>
-                <RouterLink class="link link-primary no-underline" :to="`/${chain}/staking/${item?.delegation?.validator_address}`">
-                {{
-                  format.validatorFromBech32(
-                    item?.delegation?.validator_address
-                  )
-                }}
-                </RouterLink>
-              </td>
-              <td>{{ format.formatToken(item?.balance) }}</td>
-              <td>
-                {{
-                  format.formatTokens(
-                    walletStore?.rewards?.rewards?.find(
-                      (el) =>
-                        el?.validator_address ===
-                        item?.delegation?.validator_address
-                    )?.reward)
-                }}
-              </td>
-              <td>
-                <div>
-                  <label for="delegate" class="btn !btn-xs !btn-primary btn-ghost rounded-sm mr-2"
-                    @click="dialog.open('delegate', { validator_address: item.delegation.validator_address }, updateState)">
-                    {{ $t('account.btn_delegate') }}
-                  </label>
-                  <label for="withdraw" class="btn !btn-xs !btn-primary btn-ghost rounded-sm"
-                    @click="dialog.open('withdraw', { validator_address: item.delegation.validator_address }, updateState)">
-                    {{ $t('index.btn_withdraw_reward') }}
-                  </label>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- <div class="grid grid-cols-3 gap-4 px-4 pb-6 mt-4"> -->
-      <div class="grid grid-cols-2 gap-4 px-4 pb-6 mt-4">
-        <!-- <label for="PingTokenConvert" class="btn btn-primary text-white">{{ $t('index.btn_swap') }}</label> -->
-        <label for="send" class="btn !bg-yes !border-yes text-white" @click="dialog.open('send', {}, updateState)">{{ $t('account.btn_send') }}</label>
-        <label for="delegate" class="btn !bg-info !border-info text-white"
-          @click="dialog.open('delegate', {}, updateState)">{{ $t('account.btn_delegate') }}</label>
-        <RouterLink to="/wallet/receive" class="btn !bg-info !border-info text-white hidden">{{ $t('index.receive') }}</RouterLink>
-      </div>
-      <Teleport to="body">
-        <ping-token-convert :chain-name="blockchain?.current?.prettyName" :endpoint="blockchain?.endpoint?.address"
-          :hd-path="walletStore?.connectedWallet?.hdPath"></ping-token-convert>
-      </Teleport>
-    </div>
-
-    <div class="bg-base-100 rounded mt-4">
-      <div class="px-4 pt-4 pb-2 text-lg font-semibold text-main">
-        {{ $t('index.app_versions') }}
-      </div>
-      <!-- Application Version -->
-      <ArrayObjectElement :value="paramStore.appVersion?.items" :thead="false" />
-      <div class="h-4"></div>
-    </div>
-
-    <div v-if="!store.coingeckoId" class="bg-base-100 rounded mt-4">
-      <div class="px-4 pt-4 pb-2 text-lg font-semibold text-main">
-        {{ $t('index.node_info') }}
-      </div>
-      <ArrayObjectElement :value="paramStore.nodeVersion?.items" :thead="false" />      
-      <div class="h-4"></div>
-    </div>
+    </details>
   </div>
 </template>
 

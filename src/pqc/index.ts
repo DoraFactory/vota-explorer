@@ -47,7 +47,7 @@ export async function checkPqcSigner() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      client.signer.request('ping'),
+      client.checkSigner(),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('PQC Signer detection timed out. Try again.')), 8000); }),
     ]);
   } finally { if (timer !== undefined) clearTimeout(timer); }
@@ -76,12 +76,18 @@ export async function runPqc<T>(action: (client: any) => Promise<T>): Promise<T 
   if (pqc.busy) return;
   pqc.busy = true; pqc.error = ''; pqc.receipt = null; setStep('checking');
   try { const result = await action(await getPqc()); if (!pqc.receipt) setStep('done'); return result; }
-  catch (e: any) { pqc.error = e.message || String(e); setStep('error'); }
+  catch (e: any) {
+    const zh = ['cn','zh','zh-CN'].includes(String(i18n.global.locale.value));
+    pqc.error = e.code === 'SIGNER_UPDATE_REQUIRED' && zh
+      ? '当前插件不支持此操作。请先更新 PQC Signer 并刷新页面。尚未签名或发送交易。'
+      : e.message || String(e);
+    setStep('error');
+  }
   finally { pqc.busy = false; }
 }
 export function installPqc() {
   watch(() => [useWalletStore().currentAddress, useWalletStore().connectedWallet?.wallet, useBlockchain().chainName], () => { pqc.revision++; pqc.receipt = null; }, { flush: 'sync' });
-  window.addEventListener('keplr_keystorechange', () => { pqc.revision++; });
+  window.addEventListener('keplr_keystorechange', () => { pqc.revision++; pqc.receipt = null; });
   // Installed before mounting any transaction button. It also covers token conversion.
   (window as any).doraPqcTransactions = {
     language: () => /^(cn|zh)/i.test(String(i18n.global.locale.value)) ? 'zh' : 'en',

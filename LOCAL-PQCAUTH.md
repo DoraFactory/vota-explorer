@@ -4,9 +4,9 @@ The release branch is `dev`. See [the testnet release procedure](docs/vercel-dep
 
 ## Build and start
 
-Build the pinned widget with the container command in [WIDGET-BUILD.md](WIDGET-BUILD.md). For local extension testing, build the client with `npm run check` in its checkout. The Explorer includes its reviewed browser SDK in `vendor/pqcauth`.
+Build the pinned widget as described in [WIDGET-BUILD.md](WIDGET-BUILD.md). For local extension testing, build the client with `npm run check` in its checkout. The Explorer includes its reviewed browser SDK in `vendor/pqcauth`.
 
-The Explorer manifests pin the reviewed build outputs. If source changes, review the diff and refresh the corresponding artifact hashes; do not bypass checksum verification. `source_commit` pins the committed source used for each build. The widget polyfill embeds its build directory; the current manifest records that directory. A different build environment can change hashes and requires reviewing/regenerating them. The dev workflow builds the pinned widget and verifies both manifests.
+The Explorer manifests pin the reviewed build outputs. If source changes, review the diff and refresh the corresponding artifact hashes; do not bypass checksum verification. `source_commit` pins the committed source used for each build. The dev workflow builds both pinned sources and checks both manifests.
 
 From this Explorer checkout:
 

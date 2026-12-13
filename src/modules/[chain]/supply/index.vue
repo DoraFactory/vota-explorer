@@ -32,16 +32,16 @@ function pageload(p: number) {
 
 </script>
 <template>
-    <div class="overflow-auto">
-        <table class="table table-compact">
+    <div class="v-card overflow-auto p-4">
+        <table class="table table-compact w-full">
             <thead>
                 <tr>
-                    <td>Token</td>
-                    <td>Amount</td>
+                    <th>Token</th>
+                    <th>Amount</th>
                 </tr>
             </thead>
             <tr v-for="item in list">
-                <td>{{ item.denom  }}</td>
+                <td class="break-all">{{ item.denom  }}</td>
                 <td>{{ item.amount  }}</td>
             </tr>
         </table>

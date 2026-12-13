@@ -5,6 +5,7 @@ export const useMintStore = defineStore('mintStore', {
   state: () => {
     return {
       inflation: '0',
+      loaded: false,
     };
   },
   getters: {
@@ -14,18 +15,16 @@ export const useMintStore = defineStore('mintStore', {
   },
   actions: {
     initial() {
+      this.loaded = false;
+      this.inflation = '0';
       this.fetchInflation();
     },
     async fetchInflation() {
-      try {
-        const res = await this.blockchain?.rpc?.getMintInflation().catch(() => {
-          this.inflation = '0';
-        });
-        if (res) {
-          this.inflation = res.inflation;
-        }
-      } catch (e) {
-        console.log(e);
+      const rpc = this.blockchain.rpc;
+      const res = await rpc?.getMintInflation().catch(() => undefined);
+      if (rpc === this.blockchain.rpc && res?.inflation != null) {
+        this.inflation = res.inflation;
+        this.loaded = true;
       }
     },
   },

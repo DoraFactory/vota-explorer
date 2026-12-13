@@ -4,18 +4,18 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/modules/[chain]/pqcauth/index.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-const code = ts.transpileModule(source + '\nexports.page={manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const code = ts.transpileModule(source + '\nexports.page={waitingWindow,unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
-  let unmount;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
-  const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(){},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
+  let unmount,watchSnapshot,timer;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
+  const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(source,cb){if(typeof source!=='function')watchSnapshot=cb;},document:{hidden:false},setTimeout(fn){timer=fn;},clearTimeout(){timer=null;},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
     useRoute:()=>({query:{rotateFor}}),useI18n:()=>({locale:{value:'en'}}),useWalletStore:()=>wallet,useBlockchain:()=>({chainName:'doravotatestnet'}),useTxDialog:()=>({}),
     pqc:{busy:false,revision:0,receipt:null},getPqc:()=>assert.fail('Unexpected account refresh'),runPqc:()=>assert.fail('No transaction UI for detection or connection'),
-    checkPqcSigner:()=>{calls.push('ping');return detect();},connectPqc:(owner,guard,onStage)=>{calls.push(['connect',owner]);return connect(owner,guard,onStage);}};
-  vm.runInNewContext(code,context);return {page:context.exports.page,calls,wallet,unmount:()=>unmount()};
+    checkPqcSigner:()=>{calls.push('ping');return detect();},signerErrorText:message=>message,connectPqc:(owner,guard,onStage)=>{calls.push(['connect',owner]);return connect(owner,guard,onStage);}};
+  vm.runInNewContext(code,context);return {page:context.exports.page,calls,wallet,context,watchSnapshot,poll:()=>timer(),unmount:()=>unmount()};
 }
 test('page detects the plugin without an account and exposes success or failure inline',async()=>{
   for(const fail of [false,true]){
-    const f=fixture({detect:async()=>{if(fail)throw Error('unavailable');}});f.wallet.currentAddress='';
+    const f=fixture({detect:async()=>{if(fail)throw Error('unavailable');return true;}});f.wallet.currentAddress='';
     await f.page.checkPlugin();assert.equal(f.page.pluginState.value,fail?'error':'ready');assert.deepEqual(f.calls,['ping']);
     assert.equal(f.page.connectionState.value,'idle');
   }
@@ -45,6 +45,135 @@ test('rotation link never starts a transaction for a different selected wallet',
   assert.deepEqual(f.calls,[]);
   f.wallet.currentAddress='another-owner';
   assert.equal(f.page.wrongRotationOwner.value,false);
+});
+
+function recovery(height='9007199254740993'){
+  return {height,policy:{
+    active_signing_key:{key_id:'1',inactive_from_height:'9007199254740996'},
+    policy:{owner:'owner',pending_change_kind:'POLICY_CHANGE_KIND_RECOVER_SIGNING',
+      pending_effective_height:'9007199254740996',pending_signing_key_id:'3',
+      policy_version:'1',pending_policy_version:'2'}
+  }};
+}
+test('only active recovery can be cancelled, strictly before activation, without a pending broadcast',async()=>{
+  const {page,context}=fixture();
+  const state=recovery();
+  page.snapshot.value=state;
+  assert.equal(page.blocksLeft.value,2n);
+  assert.equal(page.canCancel.value,true);
+  await page.manage('rotate');
+  for(const height of ['9007199254740995','9007199254740996','invalid',9007199254740993]){
+    page.snapshot.value=recovery(height);
+    assert.equal(page.canCancel.value,false);
+    await page.manage('cancelRecovery');
+  }
+  for(const patch of [{owner:'other'},{pending_change_kind:'POLICY_CHANGE_KIND_ROTATE_SIGNING'},
+    {pending_signing_key_id:'1'},{pending_policy_version:'3'},{pending_effective_height:'9007199254740998'}]){
+    page.snapshot.value=recovery();
+    Object.assign(page.snapshot.value.policy.policy,patch);
+    assert.equal(page.canCancel.value,false);
+    await page.manage('cancelRecovery');
+  }
+  page.snapshot.value=recovery('9007199254740994');
+  page.pending.value={txhash:'unresolved'};
+  await page.manage('cancelRecovery');
+  page.pending.value=null;
+  assert.equal(page.blocksLeft.value,1n);
+  const calls=[];
+  context.runPqc=fn=>fn({manage:(...args)=>calls.push(args)});
+  context.assertSelectedKeplrAccount=async()=>{};
+  context.window={};
+  context.getPqc=async()=>({pending:()=>null,unresolved:()=>[],refresh:async()=>state});
+  await page.manage('cancelRecovery');
+  assert.deepEqual(calls.map(c=>c.slice(0,2)),[['cancelRecovery','owner']]);
+  assert.doesNotThrow(calls[0][2]);
+  context.pqc.revision++;
+  assert.throws(calls[0][2], /Account changed/);
+});
+test('recovery polling expires the cancel action and ignores replies after leaving the page',async()=>{
+  const f=fixture(),{page,context}=f;
+  page.snapshot.value=recovery();
+  context.getPqc=async()=>({pending:()=>null,unresolved:()=>[],refresh:async()=>recovery('9007199254740995')});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});
+  await f.poll();
+  assert.equal(page.blocksLeft.value,0n);
+  assert.equal(page.canCancel.value,false);
+  page.snapshot.value=recovery();
+  f.watchSnapshot(page.snapshot.value,null,()=>{});
+  const result=f.poll();
+  f.unmount();
+  await result;
+  assert.equal(page.blocksLeft.value,2n);
+});
+test('an expired transaction permits only cancellation after the SDK checks its specific hash',async()=>{
+  const f=fixture(),{page,context}=f;
+  page.snapshot.value=recovery();
+  const prior={txhash:'A'.repeat(64)};
+  context.getPqc=async()=>({pending:()=>prior,unresolved:()=>[],canCancelPastPending:()=>true,refresh:async()=>recovery()});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});
+  await f.poll();
+  assert.equal(page.canCancel.value,true);
+  await page.manage('rotate');
+  page.pending.value={txhash:'B'.repeat(64)};
+  assert.equal(page.canCancel.value,false);
+  page.pending.value=prior;
+  context.runPqc=fn=>fn({manage:(_kind,_owner,guard)=>{guard();f.unmount();assert.throws(guard,/page closed/);}});
+  await page.manage('cancelRecovery');
+});
+
+test('older protocol-compatible builds get a specific upgrade prompt',async()=>{
+  const {page}=fixture({detect:async()=>false});await page.checkPlugin();
+  assert.equal(page.pluginState.value,'update');
+});
+test('checking an archived receipt preserves the current transaction and respects account changes',async()=>{
+  const {page,context,wallet}=fixture(),hash='A'.repeat(64);
+  page.pending.value={txhash:'B'.repeat(64)};
+  page.unresolved.value=[{txhash:hash}];
+  let change=false;
+  context.getPqc=async()=>({unresolved:()=>[],settleArchived:async(owner,h,guard)=>{
+    assert.equal(owner,'owner');assert.equal(h,hash);if(change)wallet.currentAddress='other';
+    guard();return {txhash:hash,state:'confirmed'};
+  }});
+  await page.checkArchived(hash);
+  assert.match(page.historyResult.value,/Confirmed/);
+  assert.equal(page.pending.value.txhash,'B'.repeat(64));
+  assert.equal(page.unresolved.value.length,0);
+  change=true;await page.checkArchived(hash);
+  assert.equal(page.historyResult.value,'');
+});
+
+test('new-account upgrade guidance is shown without a transaction approval',async()=>{
+  const {page,calls}=fixture({connect:async()=>{throw Object.assign(Error('plugin'),{code:'SIGNER_UPDATE_REQUIRED'});}});
+  await page.connect();
+  assert.equal(page.connectionState.value,'error');
+  assert.match(page.connectionMessage.value,/Update PQC Signer and reload/);
+  assert.equal(calls.length,1);
+});
+
+test('a short window warning cannot itself permit a cancellation and clears on a new snapshot',async()=>{
+  const f=fixture(),{page,context}=f;
+  const prior={txhash:'A'.repeat(64)},timing={reviewHeight:'9007199254740995',lastInclusionHeight:'9007199254740995',overlap:false};
+  page.snapshot.value=recovery();
+  context.getPqc=async()=>({pending:()=>prior,unresolved:()=>[],canCancelPastPending:()=>false,cancellationWindow:()=>timing,refresh:async()=>recovery()});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});await f.poll();
+  assert.equal(page.waitingWindow.value,timing);
+  assert.equal(page.canCancel.value,false);
+  await page.manage('cancelRecovery');
+  context.getPqc=async()=>({pending:()=>null,unresolved:()=>[],refresh:async()=>recovery()});
+  f.watchSnapshot(page.snapshot.value,null,()=>{});await f.poll();
+  assert.equal(page.waitingWindow.value,null);
+  assert.equal(page.canCancel.value,true);
+});
+
+test('missing archived receipt differs from an unavailable service and both preserve the hash',async()=>{
+  const {page,context}=fixture(),hash='B'.repeat(64);
+  const items=[{txhash:hash}];page.unresolved.value=items;
+  for(const offline of [false,true]){
+    context.getPqc=async()=>({unresolved:()=>items,settleArchived:async()=>{if(offline)throw Error('offline');return null;}});
+    await page.checkArchived(hash);
+    assert.match(page.historyResult.value,offline?/Could not verify/:/No receipt yet/);
+    assert.equal(page.unresolved.value[0].txhash,hash);
+  }
 });
 
 test('connect feedback follows the real approval stage and distinguishes cancellation from expiry',async()=>{
