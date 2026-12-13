@@ -53,23 +53,25 @@ function showPubkey(v: any) {
 
 </script>
 <template>
-    <div class=" overflow-x-auto">
-        <table class="table table-compact">
+    <div class="v-section-heading"><h1>{{ $t('holdings.chainAccounts') }}</h1></div>
+    <div class="v-card overflow-x-auto">
+        <table class="table table-compact w-full">
             <thead>
                 <tr>
-                    <td>{{ $t('account.type') }}</td>
-                    <td>{{ $t('account.address') }}</td>
-                    <td>{{ $t('account.acc_num') }}</td>
-                    <td>{{ $t('account.sequence') }}</td>
-                    <td>{{ $t('account.pub_key') }}</td>
+                    <th>{{ $t('account.type') }}</th>
+                    <th>{{ $t('account.address') }}</th>
+                    <th>{{ $t('account.acc_num') }}</th>
+                    <th>{{ $t('account.sequence') }}</th>
+                    <th>{{ $t('account.pub_key') }}</th>
                 </tr>
             </thead>
             <tr v-for="acc in accounts">
                 <td>{{ showType(acc['@type']) }}</td>
-                <td><RouterLink :to="`/${chain}/account/${showAddress(acc)}`">{{ showAddress(acc) }}</RouterLink></td>
+                <td><RouterLink class="v-link" :to="`/${chain}/account/${showAddress(acc)}`">{{ showAddress(acc) }}</RouterLink></td>
                 <td>{{ showAccountNumber(acc) }}</td>
                 <td>{{ showSequence(acc) }}</td>
-                <td>{{ showPubkey(acc) }}</td>
+                <td><details v-if="showPubkey(acc)"><summary class="cursor-pointer text-primary">{{ showPubkey(acc)['@type'] }}</summary>
+                  <pre class="bg-base-200 p-3 rounded-xl max-w-xs whitespace-pre-wrap break-all">{{ showPubkey(acc) }}</pre></details><span v-else>—</span></td>
             </tr>
         </table>
         <PaginationBar :limit="pageRequest.limit" :total="pageResponse.total" :callback="pageload" />

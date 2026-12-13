@@ -18,7 +18,6 @@ const stakingStore = useStakingStore();
 const format = useFormatter();
 const baseStore = useBaseStore();
 const chainStore = useBlockchain();
-const latest = ref(0);
 const commits = ref([] as Commit[]);
 const keyword = ref('');
 const live = ref(true);
@@ -29,9 +28,9 @@ const signingInfo = ref({} as Record<string, SigningInfo>);
 const filterOptout = ref(false);
 // filter validators by keywords
 const validators = computed(() => {
-  if (keyword)
+  if (keyword.value)
     return stakingStore.validators.filter(
-      (x) => x.description.moniker.indexOf(keyword.value) > -1
+      (x) => x.description.moniker.toLowerCase().includes(keyword.value.toLowerCase())
     );
   return stakingStore.validators;
 });
@@ -65,7 +64,6 @@ onMounted(() => {
     ) {
       b = baseStore.recents?.at(0) || l;
     }
-    latest.value = Number(b.block.header.height);
     commits.value.unshift(b.block.last_commit);
     const height = Number(b.block.header?.height || 0);
     if (height > 50) {
@@ -125,7 +123,7 @@ function changeTab(v: string) {
         :aria-pressed="tab === '2'" @click="changeTab('2')">{{ $t('module.blocks') }}</button>
       <RouterLink class="tab" :to="`/${chain}/uptime/customize`">{{ $t('uptime.customize') }}</RouterLink>
     </SegmentedControl>
-    <div class="bg-base-100 px-5 pt-5">
+    <div class="v-card px-4 pt-4">
       <div class="flex items-center gap-x-4">
         <label v-if="chainStore.isConsumerChain" class="text-center">
           <input type="checkbox" v-model="filterOptout" class="checkbox" />
@@ -134,8 +132,8 @@ function changeTab(v: string) {
         <input
           type="text"
           v-model="keyword"
-          placeholder="Keywords to filter validators"
-          class="input input-sm w-full flex-1 border border-gray-200 dark:border-gray-600"
+          :placeholder="$t('holdings.filter')"
+          class="input w-full flex-1 mb-3"
         />
       </div>
       <!-- grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-4 mt-4 -->
@@ -174,7 +172,7 @@ function changeTab(v: string) {
               <td>{{ $t('account.validator') }}</td>
               <td class="text-right">{{ $t('module.uptime') }}</td>
               <td>{{ $t('uptime.last_jailed_time') }}</td>
-              <td class="text-right">{{ $t('uptime.signed_precommits') }}</td>
+              <td class="text-right">{{ $t('holdings.offset') }}</td>
               <td class="text-right">{{ $t('uptime.start_height') }}</td>
               <td>{{ $t('uptime.tombstoned') }}</td>
             </tr>
@@ -212,16 +210,6 @@ function changeTab(v: string) {
               </span>
             </td>
             <td class="text-xs text-right">
-              <span
-                v-if="signing && signing.jailed_until.startsWith('1970')"
-                class="text-right"
-                >{{
-                  format.percent(
-                    Number(signing.index_offset) /
-                      (latest - Number(signing.start_height))
-                  )
-                }}</span
-              >
               {{ signing?.index_offset }}
             </td>
             <td class="text-right">{{ signing?.start_height }}</td>

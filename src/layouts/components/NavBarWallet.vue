@@ -2,11 +2,25 @@
 import { useBaseStore, useBlockchain, useWalletStore } from '@/stores';
 import Popover from '@/components/explorer/Popover.vue';
 import Glyph from '@/components/explorer/Glyph.vue';
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 
 const walletStore = useWalletStore();
 const chainStore = useBlockchain();
 const baseStore = useBaseStore();
+// A changed Keplr identity needs a fresh connection, never reuse the previous balance or QR.
+async function verifyWallet() {
+  const connected = walletStore.connectedWallet;
+  if (connected?.wallet !== 'Keplr') return;
+  const chainId = baseStore.currentChainId;
+  const provider = (window as Window & { keplr?: { getKey(chain: string): Promise<{ bech32Address: string }> } }).keplr;
+  let address = '';
+  try {
+    if (provider && chainId) address = (await provider.getKey(chainId)).bech32Address;
+  } catch { /* Keplr may be locked or access may have been revoked. */ }
+  if (connected === walletStore.connectedWallet && (!address || address !== walletStore.currentAddress)) walletStore.disconnect();
+}
+onMounted(() => window.addEventListener('keplr_keystorechange', verifyWallet));
+onUnmounted(() => window.removeEventListener('keplr_keystorechange', verifyWallet));
 function walletStateChange(res: any) {
   walletStore.setConnectedWallet(res.detail?.value);
 }

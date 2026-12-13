@@ -1,0 +1,118 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildSync } = require('esbuild');
+const { toBech32 } = require('@cosmjs/encoding');
+const moduleSource = buildSync({
+  entryPoints: ['src/modules/wallet/utils.ts'],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'cjs',
+  packages: 'external',
+}).outputFiles[0].text;
+const mod = { exports: {} };
+new Function('module', 'exports', 'require', moduleSource)(mod, mod.exports, require);
+const { normalize, readWatchlist, editWatchlist, accounts, total, sum, loadHoldings } = mod.exports;
+const address = (n) => toBech32('dora', new Uint8Array(20).fill(n));
+const chain = 'doravotatestnet';
+const list = (saved, owner) => accounts(saved, chain, 'dora', owner);
+
+test('connected addresses are immediately visible without writing to watch storage', () => {
+  const saved = readWatchlist(null);
+  assert.deepEqual(list(saved, address(1)), [{ address: address(1), connected: true, saved: false }]);
+  assert.equal(list(saved, address(2))[0].address, address(2));
+  assert.deepEqual(list(saved, ''), []);
+  assert.equal(JSON.stringify(saved), '{}');
+});
+
+test('legacy saved addresses never double count or reuse stored REST endpoints', () => {
+  const saved = readWatchlist(
+    JSON.stringify({
+      old: [
+        { chainName: chain, address: address(1), endpoint: 'https://invalid.example' },
+        { chainName: 'doravota', address: address(1) },
+      ],
+    })
+  );
+  assert.deepEqual(list(saved, address(1)), [{ address: address(1), connected: true, saved: true }]);
+  editWatchlist(saved, chain, address(2), true);
+  assert.deepEqual(
+    list(saved, address(2)).map((r) => r.address),
+    [address(2), address(1)]
+  );
+  editWatchlist(saved, chain, address(1), false);
+  assert.deepEqual(
+    list(saved, '').map((r) => r.address),
+    [address(2)]
+  );
+  assert.equal(accounts(saved, 'doravota', 'dora', '').length, 1);
+});
+
+test('invalid saved data and invalid input are not imported', () => {
+  assert.throws(() => readWatchlist('broken'));
+  assert.throws(() => readWatchlist('{"bad":[{}]}'));
+  assert.equal(normalize(address(1) + 'a', 'dora'), '');
+  assert.equal(normalize(address(1), 'cosmos'), '');
+  assert.equal(normalize(' ' + address(1).toUpperCase() + ' ', 'dora'), address(1));
+});
+
+const coin = (amount) => ({ denom: 'peaka', amount });
+const client = {
+  async getBankBalances() {
+    return { balances: [coin('900719925474099300001'), { denom: 'ibc/test', amount: '7' }] };
+  },
+  async getStakingDelegations() {
+    return { delegation_responses: [{ balance: coin('55') }, { balance: coin('44') }] };
+  },
+  async getStakingDelegatorUnbonding() {
+    return { unbonding_responses: [{ entries: [{ balance: '20' }, { balance: '30' }] }] };
+  },
+  async getDistributionDelegatorRewards() {
+    return { total: [coin('4.220001')] };
+  },
+};
+async function read(changes = {}) {
+  const row = {};
+  const ok = await loadHoldings({ ...client, ...changes }, address(1), 'peaka', (part) =>
+    Object.assign(row, part)
+  );
+  return { ok, row };
+}
+test('exact holdings include unbonding, exclude pending rewards and foreign balances', async () => {
+  const { ok, row } = await read();
+  assert.ok(ok);
+  assert.equal(row.rewards, '4.220001');
+  assert.equal(row.other[0].amount, '7');
+  assert.equal(total(row), 900719925474099300150n);
+  assert.equal(sum([total(row), total(row)]), 1801439850948198600300n);
+});
+test('a failed endpoint leaves partial data available and suppresses incomplete totals', async () => {
+  const { ok, row } = await read({
+    async getStakingDelegations() {
+      throw Error('offline');
+    },
+  });
+  assert.equal(ok, false);
+  assert.equal(row.bank, 900719925474099300001n);
+  assert.equal(total(row), undefined);
+  assert.equal(sum([total(row), 35n]), undefined);
+});
+test('new accounts with no records have a genuine zero balance', async () => {
+  const { ok, row } = await read({
+    async getBankBalances() {
+      return { balances: [] };
+    },
+    async getStakingDelegations() {
+      return { delegation_responses: [] };
+    },
+    async getStakingDelegatorUnbonding() {
+      return { unbonding_responses: [] };
+    },
+    async getDistributionDelegatorRewards() {
+      return { total: [] };
+    },
+  });
+  assert.ok(ok);
+  assert.equal(total(row), 0n);
+  assert.equal(row.rewards, '0');
+});

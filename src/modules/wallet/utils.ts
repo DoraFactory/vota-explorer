@@ -1,49 +1,116 @@
-import { useDashboard } from "@/stores"
-import type { Coin } from "@/types"
-import { fromBech32, toBech32 } from "@cosmjs/encoding"
+import { fromBech32, toBase64, toBech32 } from '@cosmjs/encoding';
+import type { CosmosRestClient } from '@/libs/client';
+import type { Coin } from '@/types';
 
-export interface AccountEntry {
-  chainName: string,
-  logo: string,
-  address: string,
-  coinType: string,
-  endpoint?: string,
-  compatiable?: boolean,
-}
+type Saved = { chainName: string; address: string };
+export type Watchlist = Record<string, Saved[]>;
+export const storageKey = 'imported-addresses';
 
-export interface LocalKey {
-  cosmosAddress: string, hdPath: string
-}
-
-export function scanLocalKeys() {
-  const connected = [] as LocalKey[]
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    if (key?.startsWith("m/44")) {
-      const wallet = JSON.parse(localStorage.getItem(key) || "")
-      if (wallet) {
-        connected.push(wallet)
-      }
-    }
+export function normalize(input: string, prefix: string) {
+  try {
+    const { data, prefix: actual } = fromBech32(input.trim(), 1023);
+    if (actual === prefix && [20, 32].includes(data.length)) return toBech32(prefix, data);
+  } catch {
+    /* Invalid checksum or encoding */
   }
-  return connected
+  return '';
 }
 
-export function scanCompatibleAccounts(keys: LocalKey[]) {
-  const dashboard = useDashboard()
-  const available = [] as AccountEntry[]
-  keys.forEach(wallet => {
-    Object.values(dashboard.chains).forEach(chain => {
-      const { data } = fromBech32(wallet.cosmosAddress, 1023)
-      available.push({
-        chainName: chain.chainName,
-        logo: chain.logo,
-        address: toBech32(chain.bech32Prefix, data),
-        coinType: chain.coinType,
-        compatiable: wallet.hdPath.indexOf(chain.coinType) > 0,
-        endpoint: chain.endpoints.rest?.at(0)?.address
+export function readWatchlist(raw: string | null): Watchlist {
+  const values: Watchlist = Object.create(null);
+  if (!raw) return values;
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('Invalid watchlist');
+  for (const [key, entries] of Object.entries(parsed)) {
+    if (
+      !Array.isArray(entries) ||
+      entries.some((e) => typeof e?.address !== 'string' || typeof e.chainName !== 'string')
+    ) {
+      throw Error('Invalid address record');
+    }
+    values[key] = entries;
+  }
+  return values;
+}
+
+export function accounts(saved: Watchlist, chain: string, prefix: string, connected: string) {
+  const watched = new Set(
+    Object.values(saved)
+      .flat()
+      .filter((e) => e.chainName === chain)
+      .map((e) => normalize(e.address, prefix))
+      .filter(Boolean)
+  );
+  return [...new Set([connected, ...watched])].filter(Boolean).map((address) => ({
+    address,
+    connected: address === connected,
+    saved: watched.has(address),
+  }));
+}
+
+export function editWatchlist(saved: Watchlist, chain: string, address: string, add: boolean) {
+  const key = toBase64(fromBech32(address, 1023).data);
+  for (const [id, entries] of Object.entries(saved)) {
+    saved[id] = entries.filter((e) => e.chainName !== chain || e.address.trim().toLowerCase() !== address);
+    if (!saved[id].length) delete saved[id];
+  }
+  if (add) (saved[key] ??= []).push({ address, chainName: chain });
+}
+
+export type Holdings = {
+  bank?: bigint;
+  staked?: bigint;
+  unbonding?: bigint;
+  rewards?: string;
+  other?: Coin[];
+};
+export const buckets = ['bank', 'staked', 'unbonding'] as const;
+export function sum(items: (bigint | undefined)[]) {
+  if (!items.length || items.some((n) => n === undefined)) return undefined;
+  return (items as bigint[]).reduce((a, b) => a + b, BigInt(0));
+}
+export function total(row: Holdings) {
+  return sum(buckets.map((k) => row[k]));
+}
+
+function amount(v: string) {
+  if (!/^\d+$/.test(v)) throw Error('Invalid amount');
+  return BigInt(v);
+}
+
+// Each endpoint settles independently so a delayed rewards request cannot hide bank funds.
+export async function loadHoldings(
+  client: CosmosRestClient,
+  address: string,
+  denom: string,
+  update: (part: Holdings) => void
+) {
+  const native = (coins: Coin[]) => coins.find((c) => c.denom === denom)?.amount ?? '0';
+  const results = await Promise.allSettled([
+    client
+      .getBankBalances(address)
+      .then(({ balances }) =>
+        update({ bank: amount(native(balances)), other: balances.filter((c) => c.denom !== denom) })
+      ),
+    client.getStakingDelegations(address).then(({ delegation_responses }) =>
+      update({
+        staked: delegation_responses.reduce((n, d) => {
+          if (d.balance.denom !== denom) throw Error('Unexpected bond denomination');
+          return n + amount(d.balance.amount);
+        }, BigInt(0)),
       })
-    })
-  })
-  return available
+    ),
+    client
+      .getStakingDelegatorUnbonding(address)
+      .then(({ unbonding_responses }) =>
+        update({
+          unbonding: unbonding_responses.reduce(
+            (n, d) => d.entries.reduce((v, e) => v + amount(e.balance), n),
+            BigInt(0)
+          ),
+        })
+      ),
+    client.getDistributionDelegatorRewards(address).then(({ total }) => update({ rewards: native(total) })),
+  ]);
+  return results.every((r) => r.status === 'fulfilled');
 }

@@ -298,16 +298,15 @@ async function update() {
 
     <!-- alert-info -->
     <div
-      class="text-[#00cfe8] bg-[rgba(0,207,232,0.12)] rounded shadow mt-4 alert-info"
+      class="v-card mt-4"
     >
       <div
-        class="drop-shadow-md px-4 pt-2 pb-2"
-        style="box-shadow: rgba(0, 207, 232, 0.4) 0px 6px 15px -7px"
+        class="px-5 pt-5 text-primary"
       >
         <h2 class="text-base font-semibold">{{ $t('consensus.tips') }}</h2>
       </div>
-      <div class="px-4 py-4">
-        <ul style="list-style-type: disc" class="pl-8">
+      <div class="px-5 py-4 text-secondary">
+        <ul style="list-style-type: disc" class="pl-5 space-y-2">
           <li>
             {{ $t('consensus.tips_description_1') }}
           </li>

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { computed, ref } from '@vue/reactivity';
-import { useBaseStore, useBlockchain, useFormatter } from '@/stores';
-import { PageRequest, type AuthAccount, type Pagination, type Coin } from '@/types';
+import { ref } from '@vue/reactivity';
+import { useBlockchain, useFormatter } from '@/stores';
+import { PageRequest, type Pagination, type Coin } from '@/types';
 import { onMounted } from 'vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 const props = defineProps(['chain']);
@@ -10,10 +10,6 @@ const format = useFormatter();
 const chainStore = useBlockchain()
 
 const list = ref([] as Coin[])
-
-function showType(v: string) {
-    return v.replace("/cosmos.auth.v1beta1.", "")
-}
 
 const pageRequest = ref(new PageRequest())
 const pageResponse = ref({} as Pagination)
@@ -32,17 +28,17 @@ function pageload(p: number) {
 
 </script>
 <template>
-    <div class="v-card overflow-auto p-4">
+    <div class="v-card overflow-auto">
         <table class="table table-compact w-full">
             <thead>
                 <tr>
-                    <th>Token</th>
-                    <th>Amount</th>
+                    <th>{{ $t('holdings.denom') }}</th>
+                    <th class="text-right">{{ $t('holdings.amount') }}</th>
                 </tr>
             </thead>
-            <tr v-for="item in list">
-                <td class="break-all">{{ item.denom  }}</td>
-                <td>{{ item.amount  }}</td>
+            <tr v-for="item in list" :key="item.denom">
+                <td class="break-all whitespace-normal">{{ item.denom  }}</td>
+                <td class="text-right font-semibold" :title="item.amount">{{ item.denom === chainStore.current?.assets[0].base ? format.formatToken(item) : item.amount }}</td>
             </tr>
         </table>
         <PaginationBar :limit="pageRequest.limit" :total="pageResponse.total" :callback="pageload" />
