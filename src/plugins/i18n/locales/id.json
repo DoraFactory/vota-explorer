@@ -382,5 +382,11 @@
     "offset": "Indeks tanda tangan",
     "unavailable": "Data jaringan tidak tersedia. Muat ulang.",
     "chainAccounts": "Akun jaringan"
+  },
+  "market": {
+    "reference": "Harga mainnet",
+    "loading": "Memuat harga",
+    "unavailable": "Harga tidak tersedia",
+    "delayed": "Tertunda"
   }
 }

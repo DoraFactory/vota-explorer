@@ -384,5 +384,11 @@
     "offset": "签名索引",
     "unavailable": "暂时无法获取网络数据，请刷新重试。",
     "chainAccounts": "链上账户"
+  },
+  "market": {
+    "reference": "主网参考价",
+    "loading": "正在获取报价",
+    "unavailable": "暂时无法获取报价",
+    "delayed": "延迟报价"
   }
 }

@@ -383,5 +383,11 @@
     "offset": "Signing index",
     "unavailable": "Network data unavailable. Refresh to try again.",
     "chainAccounts": "Network accounts"
+  },
+  "market": {
+    "reference": "Mainnet price",
+    "loading": "Loading price",
+    "unavailable": "Price unavailable",
+    "delayed": "Delayed"
   }
 }

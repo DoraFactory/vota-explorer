@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useBankStore, useBaseStore, useBlockchain, useFormatter, useMintStore, useStakingStore } from '@/stores';
+import DoraPrice from './DoraPrice.vue';
 import Glyph from './Glyph.vue';
 import SignalField from './SignalField.vue';
 import BlockFeed from './BlockFeed.vue';
@@ -38,12 +39,15 @@ const metrics = computed(() => {
       <NavbarSearch inline hero />
     </div>
   </div>
-  <dl class="v-metrics v-card">
-    <div v-for="metric in metrics" :key="metric.name">
-      <dt><Glyph :name="metric.icon" />{{ $t('explorer.' + metric.name) }}</dt>
-      <dd>{{ metric.value ?? '—' }}<small v-if="'unit' in metric && metric.value">{{ metric.unit }}</small></dd>
-    </div>
-  </dl>
+  <section class="v-card overview-stats">
+    <DoraPrice />
+    <dl class="v-metrics">
+      <div v-for="metric in metrics" :key="metric.name">
+        <dt><Glyph :name="metric.icon" />{{ $t('explorer.' + metric.name) }}</dt>
+        <dd>{{ metric.value ?? '—' }}<small v-if="'unit' in metric && metric.value">{{ metric.unit }}</small></dd>
+      </div>
+    </dl>
+  </section>
   <div class="v-dashboard">
     <section class="v-card">
       <div class="v-card-head">
@@ -88,7 +92,8 @@ h1:lang(zh) span { letter-spacing:-.015em; }
 .hero-copy :deep(.v-search button) { width:42px; height:42px; }
 .hero-copy :deep([role=alert]) { background:var(--surface); padding:7px 12px; border-radius:8px; }
 .v-metrics,.v-dashboard { display:grid; }
-.v-metrics { position:relative; grid-template-columns:repeat(4,1fr); margin:0 0 22px; padding:26px 0; }
+.overview-stats { position:relative; margin-bottom:22px; }
+.v-metrics { grid-template-columns:repeat(4,1fr); padding-bottom:26px; }
 .v-metrics div { padding:0 clamp(22px,2.4vw,40px); }
 .v-metrics div+div { border-left:1px solid var(--stroke); }
 dt { display:flex; align-items:center; gap:9px; color:var(--text-secondary); font-size:14px; }
@@ -117,12 +122,12 @@ h2 .v-dot { margin:0 0 4px 7px; }
   .hero-copy :deep(.v-search) { font-size:13px; min-height:52px; gap:8px; padding:6px 6px 6px 12px; }
   .hero-copy :deep(.v-search button) { width:36px; height:36px; }
   .hero-copy :deep(kbd) { display:none; }
-  .v-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); padding:20px 0; row-gap:20px; }
+  .v-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); padding-bottom:20px; row-gap:20px; }
   .v-metrics div { padding:0 16px; display:flex; flex-direction:column; justify-content:space-between; }
   .v-metrics div:nth-child(odd) { border:none; }
   .v-metrics dd { font-size:23px; margin-top:8px; }
   .v-metrics dt { font-size:13px; font-weight:550; gap:6px; }
-  .v-metrics, .v-dashboard { margin-bottom:16px; }
+  .overview-stats, .v-dashboard { margin-bottom:16px; }
   .v-dashboard { gap:16px; }
 }
 @media(max-width:374px) {

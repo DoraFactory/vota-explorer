@@ -18,6 +18,15 @@ export default defineConfig({
   },
   plugins: [
     {
+      name: 'dora-market-data',
+      configureServer(server) {
+        server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
+      },
+    },
+    {
       name: 'local-pqc-testnet-boundary',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {

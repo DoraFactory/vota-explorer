@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { fetchDoraQuote } from '@/libs/doraQuote';
 import { get } from '../libs/http';
 import type { Chain, Asset } from '@ping-pub/chain-registry-client/dist/types';
 import { useBlockchain } from './useBlockchain';
@@ -299,6 +300,14 @@ export const useDashboard = defineStore('dashboard', {
       })
 
       if (!coinIds.length) return
+      if (coinIds.length === 1 && coinIds[0] === 'dora-factory-2') {
+        fetchDoraQuote().then(q => {
+          if (q && Date.now() - q.asOf * 1000 < 600000) {
+            this.prices[coinIds[0]] = { usd: q.usd, usd_24h_change: q.change, cny: q.cny, cny_24h_change: q.cnyChange };
+          }
+        })
+        return
+      }
       const currencies = ['usd', 'cny'] // usd,cny,eur,jpy,krw,sgd,hkd
       get(`https://api.coingecko.com/api/v3/simple/price?include_24hr_change=true&vs_currencies=${currencies.join(',')}&ids=${coinIds.join(",")}`).then(x => {
         this.prices = x
