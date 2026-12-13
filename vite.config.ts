@@ -21,15 +21,29 @@ export default defineConfig(({ mode }) => ({
       name: 'dora-market-data',
       transformIndexHtml() {
         const network = mode === 'production' ? 'vota' : 'vota-testnet';
-        return ['rest', 'rpc'].map(service => ({
+        const widget = Object.keys(require('./widget-manifest.json').files)
+          .find(name => /^main-[a-f0-9]+\.js$/.test(name));
+        const tags: import('vite').HtmlTagDescriptor[] = ['rest', 'rpc'].map(service => ({
           tag: 'link',
           attrs: { rel: 'preconnect', href: `https://${network}-${service}.dorafactory.org`, crossorigin: 'anonymous' },
         }));
+        if (widget) tags.push({ tag: 'link', attrs: { rel: 'modulepreload', href: '/widget/' + widget } });
+        if (mode === 'dev') tags.push({
+          tag: 'script',
+          children: `if (/^\\/(doravotatestnet\\/?)?$/.test(location.pathname)) {
+            window.__homeBlocks = fetch('/api/home-blocks', {signal: AbortSignal.timeout(2200)})
+              .then(r => r.ok ? r.json() : null).catch(() => null);
+            setTimeout(() => delete window.__homeBlocks, 3000);
+          }`,
+        });
+        return tags;
       },
       configureServer(server) {
+        if (mode === 'dev') server.middlewares.use('/api/home-blocks', require('./api/home-blocks.cjs'));
         server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
       },
       configurePreviewServer(server) {
+        if (mode === 'dev') server.middlewares.use('/api/home-blocks', require('./api/home-blocks.cjs'));
         server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
       },
     },
@@ -70,6 +84,7 @@ export default defineConfig(({ mode }) => ({
     }),
     vueJsx(),
     Pages({
+      importMode: file => file.endsWith('/modules/[chain]/index.vue') ? 'sync' : 'async',
       dirs: ['./src/modules', './src/pages'],
       exclude: ['**/*.ts'], // only load .vue as modules
     }),

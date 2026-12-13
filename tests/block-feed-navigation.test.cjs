@@ -7,7 +7,7 @@ const vue = require('vue');
 function feed(stores, metadata) {
   const source = readFileSync('src/components/explorer/useBlockFeed.ts', 'utf8');
   const mod = { exports: {} };
-  const libs = { vue, '@/stores': stores, '@/libs/blockFeed': { recentMetadata: metadata } };
+  const libs = { vue, '@/stores': stores, '@/libs/blockFeed': { recentMetadata: metadata, initialBlocks: async () => undefined } };
   const code = transformSync(source, { loader: 'ts', format: 'cjs' }).code;
   new Function('module', 'exports', 'require', code)(mod, mod.exports, (id) => libs[id]);
   return mod.exports.useBlockFeed;
@@ -45,8 +45,10 @@ test('leaving the overview cancels its RPC without breaking Vue disposal or late
       },
     });
     app.mount({});
+    await vue.nextTick();
     if (i === 1) {
       chain.endpoint.address += '2';
+      await vue.nextTick();
       await vue.nextTick();
       assert.equal(signals.at(-2).aborted, true);
     }

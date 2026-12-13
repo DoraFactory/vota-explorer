@@ -1,6 +1,6 @@
 import { computed, shallowRef, watch } from 'vue';
 import { useBaseStore, useBlockchain } from '@/stores';
-import { blockRow, priorRows, recentMetadata, type FeedRow } from '@/libs/blockFeed';
+import { blockRow, initialBlocks, priorRows, recentMetadata, type FeedRow } from '@/libs/blockFeed';
 
 export function useBlockFeed() {
   const base = useBaseStore();
@@ -20,7 +20,8 @@ export function useBlockFeed() {
       if (!rpc) return;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3200);
-      metadata = recentMetadata(rpc, controller.signal)
+      metadata = initialBlocks(address, rpc)
+        .then(home => home?.metas.length ? home.metas : recentMetadata(rpc, controller.signal))
         .catch(() => [])
         .finally(() => clearTimeout(timer));
       cleanup(() => controller.abort());

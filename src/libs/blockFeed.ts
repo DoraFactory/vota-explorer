@@ -55,3 +55,15 @@ export async function recentMetadata(rpc: string, signal: AbortSignal): Promise<
   if (!Array.isArray(data)) throw Error('Missing block metadata');
   return data;
 }
+
+// A single request starts in the testnet homepage HTML and expires after 3s.
+// It is used only for the initial read, never for polling or custom endpoints.
+type HomeWindow = { tip: Block; metas: Meta[] };
+export async function initialBlocks(rest: string, rpc: string): Promise<HomeWindow | undefined> {
+  if (rest !== 'https://vota-testnet-rest.dorafactory.org' ||
+      rpc !== 'https://vota-testnet-rpc.dorafactory.org') return;
+  const data = await (window as Window & { __homeBlocks?: Promise<HomeWindow | null> }).__homeBlocks;
+  const header = data?.tip?.block?.header;
+  if (header?.chain_id === 'vota-testnet' && /^[1-9]\d*$/.test(header.height) &&
+      data?.tip?.block_id?.hash && Array.isArray(data.metas)) return data;
+}

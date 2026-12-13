@@ -15,7 +15,7 @@ import { computed } from '@vue/reactivity';
 
 import AccountQueryNotice from '@/components/AccountQueryNotice.vue';
 import NetworkOverview from '@/components/explorer/NetworkOverview.vue';
-import ProposalListItem from '@/components/ProposalListItem.vue';
+const ProposalListItem = defineAsyncComponent(() => import('@/components/ProposalListItem.vue'));
 const ArrayObjectElement = defineAsyncComponent(() => import('@/components/dynamic/ArrayObjectElement.vue'));
 const PriceMarketChart = defineAsyncComponent(() => import('@/components/charts/PriceMarketChart.vue'));
 const MdEditor = defineAsyncComponent(() => import('md-editor-v3'));
