@@ -1,5 +1,7 @@
 # Vota Explorer · 界面审阅
 
+[钱包菜单、资产与旧页面更新 · da60d06](wallet-da60d06/README.md)
+
 [测试网 dev · 点击验收与 IBC 限制](dev-cb7a830/README.md)
 
 [质押更新 · 查看共识密钥标签和验证记录](validator-keys/README.md)
