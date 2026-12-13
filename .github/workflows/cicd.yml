@@ -20,14 +20,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.14.1'
-      - name: Require read access to the private companion repository
-        env:
-          DEPENDENCY_READ_TOKEN: ${{ secrets.INTEGRATION_REPOS_TOKEN }}
-        run: |
-          if [ -z "$DEPENDENCY_READ_TOKEN" ]; then
-            echo '::error::Configure INTEGRATION_REPOS_TOKEN with read-only Contents access to DoraFactory/pqcauth-client. The default token cannot read another private repository.'
-            exit 1
-          fi
       - name: Read reviewed dependency revisions
         run: |
           WIDGET_COMMIT=$(node scripts/verify-reviewed-source.cjs widget-manifest.json)
@@ -52,7 +44,6 @@ jobs:
           repository: DoraFactory/pqcauth-client
           ref: ${{ env.PQCAUTH_COMMIT }}
           path: .reviewed-pqcauth
-          token: ${{ secrets.INTEGRATION_REPOS_TOKEN }}
           persist-credentials: false
       - name: Build and check reviewed PQCAuth client
         working-directory: .reviewed-pqcauth
