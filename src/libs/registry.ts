@@ -132,6 +132,7 @@ export interface RequestRegistry extends AbstractRegistry {
   ibc_app_ica_host_params: Request<any>;
   ibc_app_transfer_escrow_address: Request<any>;
   ibc_app_transfer_denom_traces: Request<any>;
+  ibc_app_transfer_denoms_hash: Request<unknown>;
   ibc_app_transfer_denom_traces_hash: Request<{
     denom_trace: DenomTrace;
   }>;

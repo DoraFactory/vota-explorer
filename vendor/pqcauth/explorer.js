@@ -6501,13 +6501,34 @@ var ExplorerCoordinator = class {
     if (this.pending(owner)?.txhash === r.txhash) this.receipt(r);
     return this.pending(owner);
   }
+  async includedReceipt(hash) {
+    const result = txResult((await this.chain.query("/cosmos/tx/v1beta1/txs/" + hash)).tx_response, true);
+    if (result.txhash.toUpperCase() !== hash.toUpperCase()) throw Error("Receipt hash mismatch");
+    return result;
+  }
   async settle(owner, hash) {
     const guard = this.capture(owner), pending = this.pending(owner);
     if (!pending || pending.txhash.toUpperCase() !== hash.toUpperCase()) return null;
-    const result = txResult((await this.chain.query("/cosmos/tx/v1beta1/txs/" + hash)).tx_response, true);
-    guard();
-    if (result.txhash.toUpperCase() !== hash.toUpperCase()) throw Error("Receipt hash mismatch");
+    const result = await this.includedReceipt(hash);
     return this.finishReceipt(owner, hash, result, guard);
+  }
+  // Already inside the account lock. Never report a previous receipt through
+  // the new request's hash, progress or completion callbacks.
+  async stopForPrevious(owner, prior, guard) {
+    if (prior.owner !== owner || prior.chainId !== SIGNER_NETWORK.chainId || prior.networkId !== SIGNER_NETWORK.networkId || typeof prior.txhash !== "string" || !/^[0-9a-f]{64}$/i.test(prior.txhash)) throw Error("Invalid pending transaction record");
+    let receipt;
+    try {
+      receipt = await this.includedReceipt(prior.txhash);
+    } catch {
+    }
+    guard();
+    if (receipt && this.pending(owner)?.txhash === prior.txhash) this.persist(owner, null);
+    const state = receipt?.state ?? "pending";
+    const message = state === "pending" ? "is still pending" : "was " + state;
+    throw Object.assign(
+      Error("Previous transaction " + message + ". This transaction was not sent. Review the previous hash before continuing: " + prior.txhash),
+      { code: "PREVIOUS_TRANSACTION", previousState: state, previousTxhash: prior.txhash }
+    );
   }
   async feeMode(owner) {
     const guard = this.capture(owner), state = await this.chain.snapshot(owner);
@@ -6557,11 +6578,8 @@ var ExplorerCoordinator = class {
     return this.locks.request("pqcauth:" + SIGNER_NETWORK.chainId + ":" + owner, { ifAvailable: true }, async (lock) => {
       if (!lock) throw Error("Another tab is preparing a transaction for this account");
       guard();
-      if (!cancel && this.pending(owner)) {
-        const e = Error("A transaction is pending. Check its result before sending again.");
-        e.txhash = this.pending(owner).txhash;
-        throw e;
-      }
+      const prior = !cancel && this.pending(owner);
+      if (prior) return this.stopForPrevious(owner, prior, guard);
       return work(guard);
     });
   }

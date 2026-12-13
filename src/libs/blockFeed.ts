@@ -5,6 +5,7 @@ import type { Block } from '@/types';
 export type FeedRow = {
   header: Pick<Block['block']['header'], 'chain_id' | 'height' | 'proposer_address' | 'time'>;
   transactions: number;
+  hash?: string;
 };
 
 export function blockRow({ block }: Block): FeedRow {
@@ -44,6 +45,7 @@ function linkedRows(metas: Meta[], chain_id: string, start: number, previous: st
     rows.push({
       header: { chain_id, height: String(h), time, proposer_address: toBase64(fromHex(proposer_address)) },
       transactions: Number(meta.num_txs),
+      hash: previous,
     });
     previous = toBase64(fromHex(meta.header.last_block_id.hash));
   }
@@ -60,7 +62,7 @@ export async function recentMetadata(rpc: string, signal: AbortSignal): Promise<
 }
 
 // These provisional rows are for display only. They never enter the block
-// store or supply a height to a wallet. Full REST data supersedes them.
+// store or supply a height to a wallet. Keep the snapshot separate until REST catches up.
 export async function initialBlocks(rest: string, rpc: string) {
   if (rest !== 'https://vota-testnet-rest.dorafactory.org' ||
       rpc !== 'https://vota-testnet-rpc.dorafactory.org') return;

@@ -1,4 +1,5 @@
 import { fromBech32, toBase64, toBech32 } from '@cosmjs/encoding';
+import { accountReader } from '../../libs/accountSnapshot';
 import type { CosmosRestClient } from '@/libs/client';
 import type { Coin } from '@/types';
 
@@ -58,6 +59,7 @@ export function editWatchlist(saved: Watchlist, chain: string, address: string, 
 }
 
 export type Holdings = {
+  height?: string;
   bank?: bigint;
   staked?: bigint;
   unbonding?: bigint;
@@ -70,11 +72,20 @@ export function sum(items: (bigint | undefined)[]) {
   return (items as bigint[]).reduce((a, b) => a + b, BigInt(0));
 }
 export function total(row: Holdings) {
-  return sum(buckets.map((k) => row[k]));
+  return row.height ? sum(buckets.map((k) => row[k])) : undefined;
+}
+
+export function allocationAtHeight(rows: Holdings[]) {
+  const height = rows[0]?.height;
+  const consistent = height && rows.every((row) => row?.height === height);
+  return buckets.map((key) => ({
+    key,
+    amount: consistent ? sum(rows.map((row) => row[key])) : undefined,
+  }));
 }
 
 function amount(v: string) {
-  if (!/^\d+$/.test(v)) throw Error('Invalid amount');
+  if (typeof v !== 'string' || !/^\d+$/.test(v)) throw Error('Invalid amount');
   return BigInt(v);
 }
 
@@ -83,16 +94,24 @@ export async function loadHoldings(
   client: CosmosRestClient,
   address: string,
   denom: string,
-  update: (part: Holdings) => void
+  update: (part: Holdings) => void,
+  snapshot = accountReader(client)
 ) {
-  const native = (coins: Coin[]) => coins.find((c) => c.denom === denom)?.amount ?? '0';
+  // If the node cannot prove a height, keep individual figures available
+  // but do not combine them into a total.
+  const reader = await snapshot;
+  update({ height: reader.snapshotHeight });
+  const native = (coins: Coin[]) => {
+    const coin = coins.find((c) => c.denom === denom);
+    return coin ? coin.amount : '0';
+  };
   const results = await Promise.allSettled([
-    client
+    reader
       .getBankBalances(address)
       .then(({ balances }) =>
         update({ bank: amount(native(balances)), other: balances.filter((c) => c.denom !== denom) })
       ),
-    client.getStakingDelegations(address).then(({ delegation_responses }) =>
+    reader.getStakingDelegations(address).then(({ delegation_responses }) =>
       update({
         staked: delegation_responses.reduce((n, d) => {
           if (d.balance.denom !== denom) throw Error('Unexpected bond denomination');
@@ -100,7 +119,7 @@ export async function loadHoldings(
         }, BigInt(0)),
       })
     ),
-    client.getStakingDelegatorUnbonding(address).then(({ unbonding_responses }) =>
+    reader.getStakingDelegatorUnbonding(address).then(({ unbonding_responses }) =>
       update({
         unbonding: unbonding_responses.reduce(
           (n, d) => d.entries.reduce((v, e) => v + amount(e.balance), n),
@@ -108,9 +127,9 @@ export async function loadHoldings(
         ),
       })
     ),
-    client.getDistributionDelegatorRewards(address).then(({ total }) => update({ rewards: native(total) })),
+    reader.getDistributionDelegatorRewards(address).then(({ total }) => update({ rewards: native(total) })),
   ]);
-  return results.every((r) => r.status === 'fulfilled');
+  return !!reader.snapshotHeight && results.every((r) => r.status === 'fulfilled');
 }
 
 // Read-only views share one short-lived snapshot. Signing never reads this cache.
@@ -118,24 +137,39 @@ type Snapshot = {
   values: Holdings;
   listeners: Set<(part: Holdings) => void>;
   done: Promise<boolean>;
+};
+type HoldingsView = {
+  reader: Promise<CosmosRestClient>;
+  records: Map<string, Snapshot>;
   expires: number;
 };
-const snapshots = new WeakMap<CosmosRestClient, Map<string, Snapshot>>();
+const views = new WeakMap<CosmosRestClient, HoldingsView>();
+export function holdingsView(client: CosmosRestClient, force = false) {
+  const previous = views.get(client);
+  if (!force && previous && Date.now() < previous.expires) return previous;
+  const view: HoldingsView = {
+    reader: accountReader(client),
+    records: new Map(),
+    expires: Date.now() + 6000,
+  };
+  views.set(client, view);
+  setTimeout(() => {
+    if (views.get(client) === view) views.delete(client);
+  }, 6000);
+  return view;
+}
+
 export function viewHoldings(
   client: CosmosRestClient,
   address: string,
   denom: string,
   update: (part: Holdings) => void,
-  force = false
+  refresh: boolean | HoldingsView = false
 ) {
-  let records = snapshots.get(client);
-  if (!records) {
-    records = new Map();
-    snapshots.set(client, records);
-  }
+  const view = typeof refresh === 'boolean' ? holdingsView(client, refresh) : refresh;
   const key = denom + ':' + address;
-  const previous = records.get(key);
-  if (!force && previous && Date.now() < previous.expires) {
+  const previous = view.records.get(key);
+  if (previous) {
     update(previous.values);
     previous.listeners.add(update);
     return previous.done.finally(() => previous.listeners.delete(update));
@@ -145,19 +179,11 @@ export function viewHoldings(
   const done = loadHoldings(client, address, denom, (part) => {
     Object.assign(values, part);
     listeners.forEach((notify) => notify(part));
-  });
-  const entry = { values, listeners, done, expires: Date.now() + 6000 };
-  records.set(key, entry);
-  function evict() {
-    if (records?.get(key) === entry) records.delete(key);
-  }
-  const timer = setTimeout(evict, 6000);
+  }, view.reader);
+  view.records.set(key, { values, listeners, done });
   return done
     .then((ok) => {
-      if (!ok) {
-        clearTimeout(timer);
-        evict();
-      }
+      if (!ok && views.get(client) === view) views.delete(client);
       return ok;
     })
     .finally(() => listeners.clear());

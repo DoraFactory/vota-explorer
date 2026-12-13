@@ -10,6 +10,8 @@ import DynamicComponent from '@/components/dynamic/DynamicComponent.vue';
 import DonutChart from '@/components/charts/DonutChart.vue';
 import { computed, ref, shallowRef, watch } from 'vue';
 import AccountQueryNotice from '@/components/AccountQueryNotice.vue';
+import type { CosmosRestClient } from '@/libs/client';
+import { accountReader } from '@/libs/accountSnapshot';
 import { HttpError } from '@/libs/http';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
@@ -39,6 +41,7 @@ function accountQuery<T>(initial: T, read: () => Promise<T>) {
   async function load() {
     const current = ++revision;
     state.value = 'loading';
+    data.value = initial;
     try {
       const result = await read();
       if (current !== revision) return;
@@ -61,14 +64,22 @@ const { data: account, state: accountState, load: loadInfo } = accountQuery<Auth
     throw error;
   }
 });
-const { data: balances, state: balanceState, load: loadBalances } = accountQuery<Coin[]>([], async () =>
-  (await blockchain.rpc.getBankBalances(props.address)).balances);
-const { data: delegations, state: delegationState, load: loadDelegations } = accountQuery<Delegation[]>([], async () =>
-  (await blockchain.rpc.getStakingDelegations(props.address)).delegation_responses);
-const { data: unbonding, state: unbondingState, load: loadUnbonding } = accountQuery<UnbondingResponses[]>([], async () =>
-  (await blockchain.rpc.getStakingDelegatorUnbonding(props.address)).unbonding_responses);
-const { data: rewards, state: rewardState, load: loadRewards } = accountQuery<DelegatorRewards>({ rewards: [], total: [] }, async () => {
-  const result = await blockchain.rpc.getDistributionDelegatorRewards(props.address);
+let snapshot: ReturnType<typeof accountReader>;
+const verified = ref(false);
+function assetQuery<T>(initial: T, read: (reader: CosmosRestClient, address: string) => Promise<T>) {
+  return accountQuery(initial, () => {
+    const address = props.address;
+    return snapshot.then(reader => read(reader, address));
+  });
+}
+const { data: balances, state: balanceState, load: loadBalances } = assetQuery<Coin[]>([], async (reader, address) =>
+  (await reader.getBankBalances(address)).balances);
+const { data: delegations, state: delegationState, load: loadDelegations } = assetQuery<Delegation[]>([], async (reader, address) =>
+  (await reader.getStakingDelegations(address)).delegation_responses);
+const { data: unbonding, state: unbondingState, load: loadUnbonding } = assetQuery<UnbondingResponses[]>([], async (reader, address) =>
+  (await reader.getStakingDelegatorUnbonding(address)).unbonding_responses);
+const { data: rewards, state: rewardState, load: loadRewards } = assetQuery<DelegatorRewards>({ rewards: [], total: [] }, async (reader, address) => {
+  const result = await reader.getDistributionDelegatorRewards(address);
   if (!Array.isArray(result?.rewards) || !Array.isArray(result.total)) throw new Error('Missing rewards data');
   return result;
 });
@@ -78,10 +89,18 @@ const assetQueries = [
 ];
 const assetState = computed(() => {
   if (assetQueries.some(query => query.state.value === 'error')) return 'error';
-  return assetQueries.some(query => query.state.value === 'loading') ? 'loading' : 'ready';
+  if (assetQueries.some(query => query.state.value === 'loading')) return 'loading';
+  return verified.value ? 'ready' : 'error';
 });
 function retryAssets() {
-  assetQueries.filter(query => query.state.value === 'error').forEach(query => query.load());
+  // A retry starts a fresh snapshot for all four sections, never just one.
+  verified.value = false;
+  const current = accountReader(blockchain.rpc);
+  snapshot = current;
+  current.then(reader => {
+    if (snapshot === current) verified.value = !!reader?.snapshotHeight;
+  });
+  assetQueries.forEach(query => query.load());
 }
 const historyRevision = ref(0);
 const bondDenom = computed(() => stakingStore.params.bond_denom || blockchain.current?.assets[0]?.base || '');
@@ -91,7 +110,7 @@ const unbondingTotal = computed(() => unbonding.value.reduce((total, record) =>
 
 function loadAccount() {
   loadInfo();
-  assetQueries.forEach(query => query.load());
+  retryAssets();
 }
 watch(() => [props.address, blockchain.endpoint.address], loadAccount, { immediate: true });
 const totalAmountByCategory = computed(() => {
@@ -114,6 +133,7 @@ const totalAmount = computed(() => {
 
 const unbondingCoin = computed(() => ({ amount: unbondingTotal.value, denom: bondDenom.value }));
 const totalValue = computed(() => {
+  if (assetState.value !== 'ready') return '—';
   const coins = [...balances.value, ...delegations.value.map(row => row.balance),
     ...(rewards.value.total || []), unbondingCoin.value].filter(coin => Number(coin.amount) > 0);
   if (!coins.length || coins.some(coin => !format.price(coin.denom))) return '—';
@@ -184,8 +204,8 @@ function updateEvent() {
           </div>
       </div>
       <AccountQueryNotice :state="assetState" :subject="$t('account.assets')" @retry="retryAssets" />
-      <div v-if="assetState === 'ready'" class="grid md:!grid-cols-3">
-        <div class="md:!col-span-1">
+      <div v-if="assetState !== 'loading'" class="grid md:!grid-cols-3">
+        <div v-if="assetState === 'ready'" class="md:!col-span-1">
           <h3 class="text-sm font-semibold">{{ $t('explorer.asset_breakdown', { symbol: bondSymbol }) }}</h3>
           <DonutChart :series="totalAmountByCategory" :labels="labels" />
         </div>
@@ -210,7 +230,7 @@ function updateEvent() {
                 <div class="text-sm font-semibold">
                   {{ format.formatToken(balanceItem) }}
                 </div>
-                <div v-if="balanceItem.denom === bondDenom" class="text-xs">
+                <div v-if="assetState === 'ready' && balanceItem.denom === bondDenom" class="text-xs">
                   {{ format.calculatePercent(balanceItem.amount, totalAmount) }}
                 </div>
               </div>
@@ -241,7 +261,7 @@ function updateEvent() {
                 <div class="text-sm font-semibold">
                   {{ format.formatToken(delegationItem?.balance) }}
                 </div>
-                <div class="text-xs">
+                <div v-if="assetState === 'ready'" class="text-xs">
                   {{
                     format.calculatePercent(
                       delegationItem?.balance?.amount,
@@ -281,7 +301,7 @@ function updateEvent() {
                 <div class="text-sm font-semibold">
                   {{ format.formatToken(rewardItem) }}
                 </div>
-                <div v-if="rewardItem.denom === bondDenom" class="text-xs">{{ format.calculatePercent(rewardItem.amount, totalAmount) }}</div>
+                <div v-if="assetState === 'ready' && rewardItem.denom === bondDenom" class="text-xs">{{ format.calculatePercent(rewardItem.amount, totalAmount) }}</div>
               </div>
               <div
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
@@ -293,7 +313,7 @@ function updateEvent() {
               </div>
             </div>
             <!-- mdi-account-arrow-right -->
-            <div class="flex items-center px-4">
+            <div v-if="unbondingState === 'ready'" class="flex items-center px-4">
               <div
                 class="w-9 h-9 rounded overflow-hidden flex items-center justify-center relative mr-4"
               >
@@ -315,7 +335,7 @@ function updateEvent() {
                     })
                   }}
                 </div>
-                <div class="text-xs">
+                <div v-if="assetState === 'ready'" class="text-xs">
                   {{ format.calculatePercent(unbondingTotal, totalAmount) }}
                 </div>
               </div>
@@ -353,7 +373,7 @@ function updateEvent() {
           >
         </div>
       </div>
-      <AccountQueryNotice :state="delegationState" :subject="$t('account.delegations')" @retry="loadDelegations" />
+      <AccountQueryNotice :state="delegationState" :subject="$t('account.delegations')" @retry="retryAssets" />
       <div v-if="delegationState === 'ready'" class="overflow-x-auto">
         <table class="table w-full text-sm table-zebra">
           <thead>
@@ -446,7 +466,7 @@ function updateEvent() {
       v-if="unbondingState !== 'ready' || unbonding.length"
     >
       <h2 class="card-title mb-4">{{ $t('account.unbonding_delegations') }}</h2>
-      <AccountQueryNotice :state="unbondingState" :subject="$t('account.unbonding_delegations')" @retry="loadUnbonding" />
+      <AccountQueryNotice :state="unbondingState" :subject="$t('account.unbonding_delegations')" @retry="retryAssets" />
       <div v-if="unbondingState === 'ready'" class="overflow-x-auto">
         <table class="table text-sm w-full">
           <thead>

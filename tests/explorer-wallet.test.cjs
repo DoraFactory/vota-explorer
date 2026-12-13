@@ -58,6 +58,9 @@ test('invalid saved data and invalid input are not imported', () => {
 
 const coin = (amount) => ({ denom: 'peaka', amount });
 const client = {
+  async accountSnapshot() {
+    return { ...this, snapshotHeight: '123' };
+  },
   async getBankBalances() {
     return { balances: [coin('900719925474099300001'), { denom: 'ibc/test', amount: '7' }] };
   },
@@ -117,7 +120,7 @@ test('new accounts with no records have a genuine zero balance', async () => {
   assert.equal(row.rewards, '0');
 });
 
-const { viewHoldings } = mod.exports;
+const { viewHoldings, holdingsView, allocationAtHeight } = mod.exports;
 test('fast wallet tab switches reuse data, isolated by client, address and denomination', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   let calls = 0;
@@ -153,4 +156,52 @@ test('incomplete holdings never suppress a retry', async () => {
   assert.equal(row.bank, undefined);
   assert.equal(await view(), true);
   assert.equal(row.bank, 23n);
+});
+
+test('without a verifiable block, balances remain visible but totals are withheld', async () => {
+  const { ok, row } = await read({
+    async accountSnapshot() { throw Error('Height hidden by CORS'); },
+    async getBankBalances() { return { balances: [coin('100')] }; },
+    async getStakingDelegations() { return { delegation_responses: [] }; },
+    async getStakingDelegatorUnbonding() {
+      return { unbonding_responses: [{ entries: [{ balance: '40' }] }] };
+    },
+  });
+  assert.equal(ok, false);
+  assert.equal(row.bank, 100n);
+  assert.equal(row.unbonding, 40n);
+  assert.equal(total(row), undefined);
+  assert.equal(sum(allocationAtHeight([row]).map(r => r.amount)), undefined);
+});
+
+test('holdings never accept a base amount already rounded as a JavaScript number', async () => {
+  for (const amount of [9007199254740992, undefined]) {
+    const { ok, row } = await read({ async getBankBalances() { return { balances: [coin(amount)] }; } });
+    assert.equal(ok, false);
+    assert.equal(total(row), undefined);
+  }
+});
+
+test('all watched addresses share one height, including after a forced refresh', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let pins = 0;
+  const source = {
+    ...client,
+    async accountSnapshot() { return { ...this, snapshotHeight: String(++pins) }; }
+  };
+  async function portfolio(force) {
+    const view = holdingsView(source, force);
+    return Promise.all([address(1), address(2)].map(async owner => {
+      const row = {};
+      assert.ok(await viewHoldings(source, owner, 'peaka', part => Object.assign(row, part), view));
+      return row;
+    }));
+  }
+  const first = await portfolio(false);
+  assert.deepEqual(first.map(r => r.height), ['1', '1']);
+  assert.deepEqual(await portfolio(false), first);
+  const next = await portfolio(true);
+  assert.deepEqual(next.map(r => r.height), ['2', '2']);
+  assert.equal(sum(allocationAtHeight(next).map(r => r.amount)), 1801439850948198600300n);
+  assert.equal(sum(allocationAtHeight([first[0], next[1]]).map(r => r.amount)), undefined);
 });

@@ -39,6 +39,12 @@
     "time": "Rata-rata waktu blok",
     "validators": "Validator",
     "bonded": "DORA terikat",
+    "feed": {
+      "loading": "Sinkronisasi",
+      "preview": "Cuplikan",
+      "delayed": "Tertunda",
+      "unavailable": "Gagal memperbarui"
+    },
     "latest": "Blok terbaru",
     "view": "Lihat semua",
     "proposer": "Pengusul",

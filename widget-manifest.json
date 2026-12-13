@@ -3,17 +3,17 @@
   "source_repository": "https://github.com/DoraFactory/ping-widget",
   "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
   "files": {
-    "main-8abf21e3.js": "3fe90d09b8b97313f7a6c74de4eb77ab683fa5b5a73421c7a3ff1799ceaa72dc",
-    "query.lcd-fd477f4d.js": "da254199a81a47e3935a753513dd8df16787eb036292b0537d3d67f9c63c44a9",
-    "query.rpc.Query-b7331d19.js": "311b119e88e23667b86b54fe38753e93bf325b438723dca7022a9993175e305d",
-    "tx.rpc.msg-5c4b117a.js": "3c936646b8e355887236c0dc390438f130cde3399154de3f6e5774196a0082f6",
-    "widget.js": "9663f6c41fb70bc92bdd0bbe56313343e0c9a5d116c15e25296694d6b815deb1",
-    "widget.umd.cjs": "46ae39bca463c90086e42cf420f6dd28518c24a69abdec439fb5d380626689bc"
+    "main-31c85a2b.js": "051a4b8617d592360b4720806f39ded12ecf8e1c2d69c62ec069c521240fc042",
+    "query.lcd-0d651bed.js": "2d68e2ba254d551405e6db161b213688a9014f0fef072f66ccd80618b3f638f5",
+    "query.rpc.Query-f6757de1.js": "ff1c42632da48e57a974e4b72d0ba8c68da1b7878a671eac6c301056996173ce",
+    "tx.rpc.msg-dcadd554.js": "6d3aba7b3829ccd60081cc3cb2e1edef0433dfcaebe3b2f67fbafca5334157a2",
+    "widget.js": "faf9e9b742ba612cbdc1a537b2538ac9d052e8420ad0e6d05785f9b647fb84cc",
+    "widget.umd.cjs": "b6f7df6e047e527b0f7fd5767ac1f2c5e695c7648587415d9f4f0a23be7673f9"
   },
   "build_environment": {
     "node": "24.14.1",
     "npm": "11.11.0",
     "platform": "linux-x64"
   },
-  "source_commit": "3f70d0cf2c9bd2bcf63136f6691adb60d6cdf655"
+  "source_commit": "30a1789cac1a6bd5aa24c2fa4f340fa8ffc5decc"
 }

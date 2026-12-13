@@ -39,6 +39,12 @@
     "time": "Avg. block time",
     "validators": "Validators",
     "bonded": "Bonded DORA",
+    "feed": {
+      "loading": "Syncing",
+      "preview": "Snapshot",
+      "delayed": "Delayed",
+      "unavailable": "Update failed"
+    },
     "latest": "Latest blocks",
     "view": "View all",
     "proposer": "Proposer",

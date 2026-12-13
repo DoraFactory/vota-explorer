@@ -40,10 +40,12 @@ export default defineConfig(({ mode }) => ({
       },
       configureServer(server) {
         if (mode === 'dev') server.middlewares.use('/api/home-blocks', require('./api/home-blocks.cjs'));
+        server.middlewares.use('/api/wallet', require('./api/wallet.cjs'));
         server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
       },
       configurePreviewServer(server) {
         if (mode === 'dev') server.middlewares.use('/api/home-blocks', require('./api/home-blocks.cjs'));
+        server.middlewares.use('/api/wallet', require('./api/wallet.cjs'));
         server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
       },
     },

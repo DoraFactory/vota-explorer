@@ -22,14 +22,13 @@ export function useBlockFeed() {
       if (!rpc) return;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3200);
-      let expiry: ReturnType<typeof setTimeout> | undefined;
       metadata = initialBlocks(address, rpc)
         .then(home => {
           if (controller.signal.aborted) return [];
           if (!home) return recentMetadata(rpc, controller.signal);
           if (!base.recents.length) {
             preview.value = home.rows;
-            expiry = setTimeout(() => { preview.value = []; }, 10000);
+            base.previewHeight = Number(home.rows[0].header.height);
           }
           return home.metas;
         })
@@ -37,7 +36,7 @@ export function useBlockFeed() {
         .finally(() => clearTimeout(timer));
       cleanup(() => {
         controller.abort();
-        clearTimeout(expiry);
+        base.previewHeight = 0;
       });
     },
     { immediate: true }
@@ -66,10 +65,8 @@ export function useBlockFeed() {
           if (stale) return;
         }
         history.value = priorRows(metas, tip);
-        preview.value = [];
       } catch {
         if (stale) return;
-        preview.value = [];
         // Preserve the REST-only path on unavailable or mismatched RPCs.
         await Promise.allSettled(
           Array.from({ length: Math.min(5, Math.max(height - 1, 0)) }, async (_, i) => {
@@ -84,8 +81,21 @@ export function useBlockFeed() {
     },
     { immediate: true }
   );
+  // Never splice two tips. A newer display-only snapshot stays labelled until
+  // the full node catches up. A conflicting block or network invalidates it.
+  watch(() => base.latest, tip => {
+    const rows = preview.value;
+    if (!rows.length || !tip?.block?.header) return;
+    const { chain_id, height } = tip.block.header;
+    const overlap = rows.find(row => row.header.height === height);
+    if (chain_id !== rows[0].header.chain_id || Number(height) >= Number(rows[0].header.height)
+        || (overlap && overlap.hash !== tip.block_id.hash)) {
+      preview.value = [];
+      base.previewHeight = 0;
+    }
+  }, { flush: 'sync' });
   const blocks = computed(() => {
-    if (!base.recents.length) return preview.value;
+    if (preview.value.length) return preview.value;
     const unique = new Map(
       [...history.value, ...base.recents.map(blockRow)].map((b) => [b.header.height, b])
     );

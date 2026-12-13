@@ -23,7 +23,7 @@ const ratio = computed(() => {
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const metrics = computed(() => {
   const block = base.latest?.block;
-  const height = block?.header.height ?? blocks.value[0]?.header.height;
+  const height = blocks.value[0]?.header.height ?? block?.header.height;
   return [
     { name: 'height', icon: 'layers', value: height ? Number(height).toLocaleString('en-US') : null },
     { name: 'time', icon: 'clock', value: interval.value, unit: 's' },
@@ -52,7 +52,8 @@ const metrics = computed(() => {
   <div class="v-dashboard">
     <section class="v-card">
       <div class="v-card-head">
-        <h2>{{ $t('explorer.latest') }} <span v-if="blocks.length" class="v-dot ready"></span></h2>
+        <h2>{{ $t('explorer.latest') }} <span v-if="base.feedStatus === 'live'" class="v-dot ready"></span>
+          <small v-else class="feed-status" role="status">{{ $t('explorer.feed.' + base.feedStatus) }}</small></h2>
         <RouterLink class="v-link" :to="'/' + chain.chainName + '/block'">{{ $t('explorer.view') }} <Glyph name="arrow" /></RouterLink>
       </div>
       <BlockFeed :blocks="blocks.slice(0,6)" />
@@ -102,6 +103,7 @@ dt svg { width:18px; color:var(--accent); }
 .v-metrics dd { font-size:32px; letter-spacing:-.03em; font-weight:730; font-variant-numeric:tabular-nums; line-height:1.2; margin-top:10px; }
 dd small { color:var(--muted); font-size:20px; margin-left:4px; }
 .v-dashboard { grid-template-columns:minmax(0,1.9fr) minmax(350px,1fr); gap:22px; margin-bottom:22px; }
+.feed-status { display:inline-block; font-size:12px; font-weight:550; letter-spacing:0; color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); padding:3px 8px; border-radius:8px; vertical-align:middle; }
 h2 .v-dot { margin:0 0 4px 7px; }
 .supply-figure { display:flex; flex-direction:column; justify-content:center; align-items:center; position:relative; height:204px; margin:0 auto 15px; font-size:13px; color:var(--text-secondary); }
 .supply-figure svg { position:absolute; inset:0; width:100%; height:100%; }

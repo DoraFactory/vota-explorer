@@ -1,3 +1,4 @@
+import { readAccountPage } from './accountSnapshot';
 import { readAccountPages } from './accountPages';
 import { fetchData } from "@/libs";
 import { DEFAULT } from "@/libs";
@@ -13,11 +14,12 @@ import {
   withCustomRequest,
 } from "./registry";
 import { PageRequest, type Coin } from "@/types";
+import { readIbcDenom } from "./ibcDenom";
 
 export class BaseRestClient<R extends AbstractRegistry> {
   endpoint: string;
   registry: R;
-  constructor(endpoint: string, registry: R) {
+  constructor(endpoint: string, registry: R, readonly snapshotHeight?: string) {
     this.endpoint = endpoint;
     this.registry = registry;
   }
@@ -26,6 +28,10 @@ export class BaseRestClient<R extends AbstractRegistry> {
     Object.keys(args).forEach((k) => {
       url = url.replace(`{${k}}`, args[k] || "");
     });
+    if (this.snapshotHeight) {
+      const page = await readAccountPage(this.endpoint, url.slice(this.endpoint.length), this.snapshotHeight);
+      return request.adapter(page.data);
+    }
     return fetchData<T>(url, request.adapter, signal);
   }
 }
@@ -73,6 +79,13 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
   async getAuthAccount(address: string) {
     return this.request(this.registry.auth_account_address, { address });
   }
+  // Pin every page on a dedicated read client. The shared client used by
+  // transaction forms must never inherit this height.
+  async accountSnapshot() {
+    const { height } = await readAccountPage(this.endpoint, '/cosmos/staking/v1beta1/params');
+    return new CosmosRestClient(this.endpoint, this.registry, height);
+  }
+
   // Bank Module
   async getBankParams() {
     return this.request(this.registry.bank_params, {});
@@ -311,8 +324,11 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
 
   // ibc
   async getIBCAppTransferDenom(hash: string) {
-    return this.request(this.registry.ibc_app_transfer_denom_traces_hash, {
-      hash,
+    return readIbcDenom(hash, route => {
+      const request = route === 'denoms'
+        ? this.registry.ibc_app_transfer_denoms_hash
+        : this.registry.ibc_app_transfer_denom_traces_hash;
+      return this.request(request, { hash }, '', AbortSignal.timeout(10000));
     });
   }
   async getIBCConnections(page?: PageRequest) {

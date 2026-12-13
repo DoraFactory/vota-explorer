@@ -142,7 +142,6 @@ export const useBlockchain = defineStore('blockchain', {
       // }
       useWalletStore().$reset();
       await this.setupEndpoint();
-      useBaseStore().initial();
       useGovStore().initial();
       useMintStore().initial();
       const client = this.rpc;
@@ -169,8 +168,11 @@ export const useBlockchain = defineStore('blockchain', {
 
     async setRestEndpoint(endpoint: Endpoint) {
       this.connErr = '';
+      const base = useBaseStore();
+      if (this.endpoint?.address !== endpoint.address) base.resetBlockFeed();
       this.endpoint = endpoint;
       this.rpc = CosmosRestClient.newStrategy(endpoint.address, this.current);
+      base.initial();
       localStorage.setItem(
         `endpoint-${this.chainName}`,
         JSON.stringify(endpoint)

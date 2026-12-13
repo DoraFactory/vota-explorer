@@ -39,6 +39,12 @@
     "time": "平均出块时间",
     "validators": "验证人数量",
     "bonded": "已质押 DORA",
+    "feed": {
+      "loading": "同步中",
+      "preview": "区块快照",
+      "delayed": "更新延迟",
+      "unavailable": "更新失败"
+    },
     "latest": "最新区块",
     "view": "查看全部",
     "proposer": "提议者",

@@ -4,8 +4,10 @@ import { useBlockchain, useWalletStore } from '@/stores';
 import { displayCoin } from '@/libs/coinDisplay';
 import {
   accounts,
+  allocationAtHeight,
   buckets,
   editWatchlist,
+  holdingsView,
   viewHoldings,
   normalize,
   readWatchlist,
@@ -84,14 +86,15 @@ watch(
     data.value = {};
     pending.value = 0;
     failed.value = false;
-    if (!endpoint || !coin) return;
+    if (!endpoint || !coin || !list.length) return;
     const client = chain.rpc;
+    const view = holdingsView(client, force);
     pending.value = list.length;
     for (const { address } of list) {
       data.value[address] = {};
       viewHoldings(client, address, coin.base, (part) => {
         if (active) Object.assign(data.value[address], part);
-      }, force)
+      }, view)
         .then((ok) => {
           if (active && !ok) failed.value = true;
         })
@@ -121,10 +124,7 @@ function format(n?: bigint | string, exact = precise.value) {
       );
 }
 const allocation = computed(() =>
-  buckets.map((key) => ({
-    key,
-    amount: sum(rows.value.map((r) => data.value[r.address]?.[key])),
-  }))
+  allocationAtHeight(rows.value.map((row) => data.value[row.address]))
 );
 const holdings = computed(() => sum(allocation.value.map((r) => r.amount)));
 const fields = [...buckets, 'rewards'] as const;
