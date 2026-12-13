@@ -1,5 +1,7 @@
 # Vota Explorer · 界面审阅
 
+[首页速度、钱包与 DORA 行情 · 优化前后对比](compare-9e55aed/README.md)
+
 [DORA 主网参考价 · 测试网验收](price-bfb44ef/README.md)
 
 [钱包菜单、资产与旧页面更新 · da60d06](wallet-da60d06/README.md)
