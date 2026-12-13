@@ -1,5 +1,7 @@
 # Vota Explorer · 界面审阅
 
+[质押更新 · 查看共识密钥标签和验证记录](validator-keys/README.md)
+
 [手机图册](mobile.md) · [桌面图册](desktop.md) · [交互动图](tabs.gif)
 
 [观看 MP4](https://cdn.jsdelivr.net/gh/DoraFactory/vota-explorer@review-ui-4ced5ef/demo.mp4) · [下载视频](https://raw.githubusercontent.com/DoraFactory/vota-explorer/review-ui-4ced5ef/demo.mp4)
