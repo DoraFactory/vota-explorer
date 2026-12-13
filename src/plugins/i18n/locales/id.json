@@ -40,6 +40,7 @@
     "validators": "Validator",
     "bonded": "DORA terikat",
     "feed": {
+      "history": "Menunggu sinkronisasi blok sebelumnya",
       "loading": "Sinkronisasi",
       "preview": "Cuplikan",
       "delayed": "Tertunda",

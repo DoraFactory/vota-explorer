@@ -262,8 +262,8 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
   async getBaseBlockLatest() {
     return this.request(this.registry.base_tendermint_block_latest, {}, "", AbortSignal.timeout(12000));
   }
-  async getBaseBlockAt(height: string | number) {
-    return this.request(this.registry.base_tendermint_block_height, { height });
+  async getBaseBlockAt(height: string | number, signal?: AbortSignal) {
+    return this.request(this.registry.base_tendermint_block_height, { height }, "", signal);
   }
   async getBaseNodeInfo() {
     return this.request(this.registry.base_tendermint_node_info, {});

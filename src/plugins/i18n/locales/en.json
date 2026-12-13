@@ -40,6 +40,7 @@
     "validators": "Validators",
     "bonded": "Bonded DORA",
     "feed": {
+      "history": "Waiting for earlier blocks to sync",
       "loading": "Syncing",
       "preview": "Snapshot",
       "delayed": "Delayed",

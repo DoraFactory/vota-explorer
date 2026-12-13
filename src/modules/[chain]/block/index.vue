@@ -10,7 +10,7 @@ defineProps(['chain']);
 const tab = ref('blocks');
 const base = useBaseStore();
 const format = useFormatter();
-const { blocks, interval } = useBlockFeed();
+const { blocks, interval, syncing } = useBlockFeed();
 </script>
 
 <template>
@@ -31,7 +31,7 @@ const { blocks, interval } = useBlockFeed();
     </div>
 
     <section v-show="tab === 'blocks'" class="v-card overflow-hidden">
-      <BlockFeed :blocks="blocks" />
+      <BlockFeed :syncing="syncing" :blocks="blocks" />
     </section>
 
     <section v-show="tab === 'transactions'" class="v-card recent-txs overflow-hidden">

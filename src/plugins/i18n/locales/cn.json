@@ -40,6 +40,7 @@
     "validators": "验证人数量",
     "bonded": "已质押 DORA",
     "feed": {
+      "history": "等待历史区块同步",
       "loading": "同步中",
       "preview": "区块快照",
       "delayed": "更新延迟",

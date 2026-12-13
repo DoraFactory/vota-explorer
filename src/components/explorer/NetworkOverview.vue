@@ -13,7 +13,7 @@ const staking = useStakingStore();
 const mint = useMintStore();
 const chain = useBlockchain();
 const format = useFormatter();
-const { blocks, interval } = useBlockFeed();
+const { blocks, interval, syncing } = useBlockFeed();
 const bonded = computed(() => staking.pool?.bonded_tokens);
 const ratio = computed(() => {
   if (!bonded.value || !Number(bank.supply.amount)) return null;
@@ -56,7 +56,7 @@ const metrics = computed(() => {
           <small v-else class="feed-status" role="status">{{ $t('explorer.feed.' + base.feedStatus) }}</small></h2>
         <RouterLink class="v-link" :to="'/' + chain.chainName + '/block'">{{ $t('explorer.view') }} <Glyph name="arrow" /></RouterLink>
       </div>
-      <BlockFeed :blocks="blocks.slice(0,6)" />
+      <BlockFeed :syncing="syncing" :blocks="blocks.slice(0,6)" />
     </section>
     <section class="v-card supply-chart">
       <div class="v-card-head">

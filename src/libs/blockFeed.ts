@@ -1,4 +1,4 @@
-import { fromHex, toBase64 } from '@cosmjs/encoding';
+import { fromBase64, fromHex, toBase64 } from '@cosmjs/encoding';
 import type { Block } from '@/types';
 
 // Only the list uses summaries. Transaction decoding and block detail still use full blocks.
@@ -6,10 +6,42 @@ export type FeedRow = {
   header: Pick<Block['block']['header'], 'chain_id' | 'height' | 'proposer_address' | 'time'>;
   transactions: number;
   hash?: string;
+  parentHash?: string;
 };
 
-export function blockRow({ block }: Block): FeedRow {
-  return { header: block.header, transactions: block.data?.txs?.length ?? 0 };
+// Normalize the RPC hex and REST base64 encodings of the same 32-byte ID.
+// Neither a missing ID nor a pair of malformed IDs can establish a link.
+export function blockHash(value: unknown): string | undefined {
+  if (typeof value !== 'string') return;
+  if (/^[a-f\d]{64}$/i.test(value)) return toBase64(fromHex(value));
+  if (!/^[A-Za-z0-9+/]{43}=?$/.test(value)) return;
+  const padded = value.length === 43 ? value + '=' : value;
+  if (toBase64(fromBase64(padded)) === padded) return padded;
+}
+
+export function blockRow({ block, block_id }: Block): FeedRow {
+  return {
+    header: block.header,
+    transactions: block.data?.txs?.length ?? 0,
+    hash: blockHash(block_id?.hash),
+    parentHash: blockHash(block.header.last_block_id?.hash),
+  };
+}
+
+// A missed poll or a changed node can also leave a gap between live rows and
+// previously checked history. Re-anchor the entire visible prefix to the tip.
+export function connectedRows(tip: Block, candidates: FeedRow[]): FeedRow[] {
+  const rows = [blockRow(tip)];
+  const parents = new Map(candidates.map(row => [row.header.height + '/' + row.hash, row]));
+  while (rows.length < 50) {
+    const child = rows[rows.length - 1];
+    if (!child.parentHash || !child.hash || Number(child.header.height) <= 1) break;
+    const height = Number(child.header.height) - 1;
+    const parent = parents.get(height + '/' + child.parentHash);
+    if (!parent || parent.header.chain_id !== child.header.chain_id) break;
+    rows.push(parent);
+  }
+  return rows;
 }
 
 type Meta = {
@@ -22,7 +54,9 @@ type Meta = {
 // a different chain must not splice unrelated history into this feed.
 export function priorRows(metas: Meta[], tip: Block): FeedRow[] {
   const { chain_id, height, last_block_id } = tip.block.header;
-  return linkedRows(metas, chain_id, Number(height) - 1, last_block_id.hash, 5);
+  const previous = blockHash(last_block_id?.hash);
+  if (!previous) throw Error('Invalid parent hash');
+  return linkedRows(metas, chain_id, Number(height) - 1, previous, 5);
 }
 
 function linkedRows(metas: Meta[], chain_id: string, start: number, previous: string, count: number) {
@@ -42,12 +76,15 @@ function linkedRows(metas: Meta[], chain_id: string, start: number, previous: st
       throw Error('Inconsistent block metadata');
     }
     const { time, proposer_address } = meta.header;
+    const parentHash = blockHash(meta.header.last_block_id?.hash);
+    if (h > 1 && !parentHash) throw Error('Invalid parent hash');
     rows.push({
       header: { chain_id, height: String(h), time, proposer_address: toBase64(fromHex(proposer_address)) },
       transactions: Number(meta.num_txs),
       hash: previous,
+      parentHash,
     });
-    previous = toBase64(fromHex(meta.header.last_block_id.hash));
+    previous = parentHash ?? '';
   }
   return rows;
 }

@@ -1,6 +1,6 @@
 import { computed, shallowRef, watch } from 'vue';
 import { useBaseStore, useBlockchain } from '@/stores';
-import { blockRow, initialBlocks, priorRows, recentMetadata, type FeedRow } from '@/libs/blockFeed';
+import { blockHash, blockRow, connectedRows, initialBlocks, priorRows, recentMetadata, type FeedRow } from '@/libs/blockFeed';
 
 export function useBlockFeed() {
   const base = useBaseStore();
@@ -42,23 +42,31 @@ export function useBlockFeed() {
     { immediate: true }
   );
 
+  const liveRows = computed(() => {
+    const tip = base.latest;
+    if (!tip?.block?.header) return [];
+    return connectedRows(tip, [...base.recents.map(blockRow), ...history.value]);
+  });
+  // Each successful latest-block poll retries a partial window, including
+  // polls at the same height.
   watch(
-    [endpoint, () => base.currentChainId],
-    async ([address, id], _, cleanup) => {
-      if (!address || !id || base.recents.length >= 6) return;
+    [endpoint, () => base.latest],
+    async ([address, tip], _, cleanup) => {
+      if (!address || !tip?.block?.header) return;
+      const height = Number(tip.block.header.height);
+      const needed = Math.min(6, height);
+      const prefix = liveRows.value;
+      if (prefix.length >= needed) return;
       let stale = false;
       cleanup(() => {
         stale = true;
       });
       const client = chain.rpc;
-      const tip = base.latest;
-      const height = Number(tip.block.header.height);
       let metas = (await metadata) || [];
 
       if (stale) return;
       try {
         // A short-lived cached window can be behind by more than one height.
-        // Refresh the small window before falling back to five full blocks.
         const rpc = chain.current?.endpoints?.rpc?.[0]?.address;
         if (rpc && metas.length && Number(metas[0].header.height) < height - 1) {
           metas = await recentMetadata(rpc, AbortSignal.timeout(2500));
@@ -67,16 +75,25 @@ export function useBlockFeed() {
         history.value = priorRows(metas, tip);
       } catch {
         if (stale) return;
-        // Preserve the REST-only path on unavailable or mismatched RPCs.
-        await Promise.allSettled(
-          Array.from({ length: Math.min(5, Math.max(height - 1, 0)) }, async (_, i) => {
-            const h = height - 1 - i;
-            const result = await client.getBaseBlockAt(String(h));
+        // Never publish each REST response as it arrives. A later row may
+        // belong to a different fork, even with the right height and chain ID.
+        // Re-read the boundary row too. Its parent pointer could have caused
+        // the break, in which case fetching only the missing rows cannot heal it.
+        const first = Math.max(1, prefix.length - 1);
+        const signal = AbortSignal.timeout(3200);
+        const results = await Promise.allSettled(
+          Array.from({ length: needed - first }, async (_, i) => {
+            const h = String(height - first - i);
+            const result = await client.getBaseBlockAt(h, signal);
             const header = result?.block?.header;
-            if (!stale && header?.chain_id === id && Number(header.height) === h)
-              history.value = [...history.value, blockRow(result)];
+            if (header?.height !== h || header.chain_id !== tip.block.header.chain_id ||
+                !Number.isFinite(Date.parse(header.time))) throw Error('Invalid historical block');
+            return blockRow(result);
           })
         );
+        if (stale) return;
+        const rows = results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []);
+        history.value = connectedRows(tip, [...prefix.slice(1), ...rows]).slice(1);
       }
     },
     { immediate: true }
@@ -89,20 +106,14 @@ export function useBlockFeed() {
     const { chain_id, height } = tip.block.header;
     const overlap = rows.find(row => row.header.height === height);
     if (chain_id !== rows[0].header.chain_id || Number(height) >= Number(rows[0].header.height)
-        || (overlap && overlap.hash !== tip.block_id.hash)) {
+        || (overlap && overlap.hash !== tip.block_id.hash && overlap.hash !== blockHash(tip.block_id.hash))) {
       preview.value = [];
       base.previewHeight = 0;
     }
   }, { flush: 'sync' });
-  const blocks = computed(() => {
-    if (preview.value.length) return preview.value;
-    const unique = new Map(
-      [...history.value, ...base.recents.map(blockRow)].map((b) => [b.header.height, b])
-    );
-    return [...unique.values()]
-      .sort((a, b) => Number(b.header.height) - Number(a.header.height))
-      .slice(0, 50);
-  });
+  const blocks = computed(() => preview.value.length ? preview.value : liveRows.value);
+  const syncing = computed(() => blocks.value.length > 0 &&
+    blocks.value.length < Math.min(6, Number(blocks.value[0].header.height)));
   const interval = computed(() => {
     if (blocks.value.length < 2) return null;
     const first = blocks.value[0].header;
@@ -111,5 +122,5 @@ export function useBlockFeed() {
       (Date.parse(first.time) - Date.parse(last.time)) / (Number(first.height) - Number(last.height));
     return ms > 0 ? (ms / 1000).toFixed(2) : null;
   });
-  return { blocks, interval };
+  return { blocks, interval, syncing };
 }

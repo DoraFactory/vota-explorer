@@ -90,3 +90,127 @@ test('responses from a previous endpoint cannot change the active feed',async()=
   assert.equal(base.latest.block.header.height,'100');
   assert.equal(base.feedStatus,'live');
 });
+
+function linked(height, hash = height) {
+  const b = block(height);
+  b.block_id.hash = Buffer.alloc(32, hash).toString(height % 2 ? 'hex' : 'base64');
+  b.block.header.last_block_id = {hash: Buffer.alloc(32, height - 1).toString(height % 2 ? 'hex' : 'base64')};
+  b.block.header.proposer_address = Buffer.alloc(20, 1).toString('base64');
+  return b;
+}
+
+function restFeed(t, read) {
+  const {stores, base, fetch, chain} = fixture();
+  const calls = [];
+  chain.rpc.getBaseBlockAt = async (h, signal) => {
+    calls.push(Number(h));
+    return read(Number(h), signal);
+  };
+  const {useBlockFeed} = load('components/explorer/useBlockFeed', {
+    '@/stores': stores,
+    '@/libs/blockFeed': {...load('libs/blockFeed', {}), recentMetadata: async () => []},
+  });
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const feed = scope.run(useBlockFeed);
+  return {...feed, chain, base, calls, fetch, heights: () => feed.blocks.value.map(b => Number(b.header.height))};
+}
+
+test('REST rejects a five-block fork with the expected chain ID and heights', async t => {
+  const feed = restFeed(t, h => linked(h, h + 100));
+  await feed.fetch(linked(50)); await tick();
+  assert.deepEqual(feed.calls,[49,48,47,46,45]);
+  assert.deepEqual(feed.heights(), [50]);
+  assert.equal(feed.interval.value, null);
+  assert.equal(feed.syncing.value, true);
+});
+
+test('REST publishes only the linked prefix despite unordered completion and retries the gap on the next poll', async t => {
+  const slow = Promise.withResolvers();
+  let failed = true;
+  const feed = restFeed(t, h => {
+    if (failed && h === 49) return slow.promise;
+    if (failed && h === 47) throw Error('503');
+    return linked(h);
+  });
+  await feed.fetch(linked(50)); await tick();
+  assert.deepEqual(feed.heights(), [50]);
+  slow.resolve(linked(49)); await tick();
+  assert.deepEqual(feed.heights(), [50,49,48]);
+  assert.equal(feed.syncing.value, true);
+  failed = false;
+  await feed.fetch(linked(50)); await tick();
+  assert.deepEqual(feed.heights(), [50,49,48,47,46,45]);
+  assert.deepEqual(feed.calls.slice(5), [48,47,46,45]);
+  assert.equal(feed.syncing.value, false);
+});
+
+test('a mismatched intermediate hash, network or height cannot splice in older REST rows', async t => {
+  for (const corrupt of [
+    b => { b.block_id.hash = linked(7).block_id.hash; },
+    b => { b.block_id.hash = linked(49).block_id.hash; },
+    b => { b.block_id.hash = 'invalid'; },
+    b => { delete b.block_id; },
+    b => { b.block.header.chain_id = 'vota-ash'; },
+    b => { b.block.header.height = '46'; },
+  ]) {
+    const feed = restFeed(t, h => {
+      const row = linked(h);
+      if (h === 47) corrupt(row);
+      return row;
+    });
+    await feed.fetch(linked(50)); await tick();
+    assert.deepEqual(feed.heights(), [50,49,48]);
+    assert.equal(feed.syncing.value, true);
+  }
+});
+
+test('the current tip anchors history again after a gap or conflicting live response', async t => {
+  const feed = restFeed(t, h => linked(h));
+  await feed.fetch(linked(50)); await tick();
+  assert.deepEqual(feed.heights(), [50,49,48,47,46,45]);
+  await feed.fetch(linked(52)); await tick();
+  assert.deepEqual(feed.heights().slice(0,6), [52,51,50,49,48,47]);
+  const fork = linked(53);
+  fork.block.header.last_block_id.hash = linked(92).block_id.hash;
+  await feed.fetch(fork); await tick();
+  assert.deepEqual(feed.heights(), [53]);
+  assert.equal(feed.syncing.value, true);
+});
+
+test('switching nodes discards outstanding REST history, and genesis needs no parents', async t => {
+  const slow = Promise.withResolvers();
+  const feed = restFeed(t, h => h === 49 ? slow.promise : linked(h));
+  await feed.fetch(linked(50)); await tick();
+  feed.chain.endpoint.address = 'another';
+  feed.base.resetBlockFeed(); await tick();
+  await feed.fetch(linked(1)); await tick();
+  slow.resolve(linked(49)); await tick();
+  assert.deepEqual(feed.heights(), [1]);
+  assert.equal(feed.syncing.value, false);
+});
+
+test('an incorrect parent pointer blocks older rows until the boundary row is repaired', async t => {
+  let broken = true;
+  const feed = restFeed(t, h => {
+    const row = linked(h);
+    if (broken && h === 48) row.block.header.last_block_id.hash = linked(40).block_id.hash;
+    return row;
+  });
+  await feed.fetch(linked(50)); await tick();
+  assert.deepEqual(feed.heights(), [50,49,48]);
+  broken = false;
+  await feed.fetch(linked(50)); await tick();
+  assert.deepEqual(feed.heights(), [50,49,48,47,46,45]);
+});
+
+test('block hash comparison requires canonical 32-byte IDs in hex or base64', () => {
+  const {blockHash} = load('libs/blockFeed', {});
+  const bytes = Buffer.alloc(32, 0xab);
+  const base64 = bytes.toString('base64');
+  assert.equal(blockHash(bytes.toString('hex').toUpperCase()), base64);
+  assert.equal(blockHash(base64.slice(0,-1)), base64);
+  for (const invalid of [undefined, '', base64.slice(0,-2)+'t=', base64+'=', '??', 'aa'.repeat(31)]) {
+    assert.equal(blockHash(invalid), undefined);
+  }
+});

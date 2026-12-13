@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 import { useFormatter, useBlockchain } from '@/stores';
 import type { FeedRow } from '@/libs/blockFeed';
 import Glyph from './Glyph.vue';
-defineProps<{ blocks: FeedRow[] }>();
+defineProps<{ blocks: FeedRow[]; syncing: boolean }>();
 const format = useFormatter();
 const chain = useBlockchain();
 const now = ref(Date.now());
@@ -30,11 +30,16 @@ function age(time: string) {
       <span>{{ block.transactions }}</span>
       <time :title="block.header.time" :datetime="block.header.time">{{ age(block.header.time) }}</time>
     </RouterLink>
+    <div v-if="syncing" class="v-feed-sync" role="status">
+      <Glyph name="refresh" />{{ $t('explorer.feed.history') }}
+    </div>
     <div v-if="!blocks.length" class="p-8 text-center text-secondary">{{ $t('explorer.empty') }}</div>
   </div>
 </template>
 <style scoped>
 .v-feed { font-variant-numeric:tabular-nums; overflow:hidden; border-radius:0 0 20px 20px; }
+.v-feed-sync { display:flex; align-items:center; gap:8px; padding:16px 24px; background:var(--bg-active); border-top:1px solid var(--line); font-size:13px; color:var(--text-secondary); }
+.v-feed-sync svg { width:16px; color:var(--accent); }
 .v-feed-row { display:grid; grid-template-columns:30% 1fr 12% 21%; align-items:center; gap:4px; padding:0 24px; min-height:59px; border-top:1px solid var(--line); }
 .v-feed-row>:last-child { text-align:right; color:var(--text-secondary); font-size:13px; }
 .v-feed-row>:nth-child(3) { text-align:center; }
