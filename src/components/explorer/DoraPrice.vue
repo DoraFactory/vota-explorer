@@ -24,30 +24,31 @@ const percent = new Intl.NumberFormat('en-US', {
 });
 let timer: number;
 let lastCheck = 0;
-async function refresh() {
+async function refresh(retry = false) {
   now.value = Date.now();
-  if (document.hidden || now.value - lastCheck < (quote.value ? 120000 : 30000)) return;
+  if (document.hidden || (!retry && now.value - lastCheck < (quote.value ? 120000 : 30000))) return;
   lastCheck = now.value;
   loading.value = true;
-  value.value = await fetchDoraQuote();
+  value.value = await fetchDoraQuote(retry);
   now.value = Date.now();
   loading.value = false;
 }
+const onVisible = () => refresh();
 onMounted(() => {
   refresh();
   timer = window.setInterval(refresh, 30000);
-  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('visibilitychange', onVisible);
 });
 onUnmounted(() => {
   window.clearInterval(timer);
-  document.removeEventListener('visibilitychange', refresh);
+  document.removeEventListener('visibilitychange', onVisible);
 });
 </script>
 
 <template>
   <div class="dora-price">
     <div class="pair">
-      <img src="/logos/dora.png" alt="" width="34" height="34" />
+      <img src="../../assets/logo.svg" alt="" width="34" height="34" />
       <strong>DORA <span>/ USD</span></strong>
       <span class="reference">{{ $t('market.reference') }}</span>
     </div>
@@ -57,7 +58,12 @@ onUnmounted(() => {
         {{ percent.format(change) }}% · 24h
       </span>
     </div>
-    <span v-else class="unavailable">{{ $t(loading ? 'market.loading' : 'market.unavailable') }}</span>
+    <span v-else class="unavailable" role="status">
+      {{ $t(loading ? 'market.loading' : 'market.unavailable') }}
+      <button v-if="!loading" class="retry" @click="refresh(true)">
+        <Glyph name="refresh" />{{ $t('market.retry') }}
+      </button>
+    </span>
     <div v-if="quote" class="source">
       <span v-if="delayed" class="delayed">{{ $t('market.delayed') }}</span>
       <time :datetime="clock.toISOString()" :title="clock.toLocaleString()"
@@ -96,9 +102,20 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
-.pair img {
-  border-radius: 50%;
+.unavailable, .retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
+.retry {
+  color: var(--accent);
+  font-weight: 630;
+  border-radius: 10px;
+  padding: 6px 10px;
+  background: var(--raised);
+}
+.retry:hover { background: var(--bg-active); }
+.retry svg { width: 15px; }
 strong {
   color: var(--text-main);
   font-size: 16px;

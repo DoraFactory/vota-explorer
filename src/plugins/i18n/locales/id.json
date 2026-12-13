@@ -384,6 +384,7 @@
     "chainAccounts": "Akun jaringan"
   },
   "market": {
+    "retry": "Coba lagi",
     "reference": "Harga mainnet",
     "loading": "Memuat harga",
     "unavailable": "Harga tidak tersedia",

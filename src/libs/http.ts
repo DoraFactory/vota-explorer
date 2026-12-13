@@ -8,9 +8,10 @@ export class HttpError extends Error {
 
 export async function fetchData<T>(
   url: string,
-  adapter: (source: any) => T
+  adapter: (source: any) => T,
+  signal?: AbortSignal
 ): Promise<T> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new HttpError(response.status);
   }

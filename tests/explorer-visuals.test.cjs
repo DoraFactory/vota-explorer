@@ -74,3 +74,43 @@ test('missing, unknown or unrelated key types never imply a consensus algorithm'
     assert.equal(consensusKeyAlgorithm(key), null);
   }
 });
+
+const { priorRows, blockRow } = loadSource('libs/blockFeed.ts');
+function sample() {
+  const hash = h => Buffer.alloc(32, h);
+  const metas = Array.from({ length: 6 }, (_, index) => {
+    const h = 7 - index;
+    return {
+      block_id: { hash: hash(h).toString('hex') },
+      header: {
+        chain_id: 'vota-testnet', height: String(h), proposer_address: 'A0'.repeat(20),
+        time: new Date(h * 6000).toISOString(), last_block_id: { hash: hash(h-1).toString('hex') },
+      }, num_txs: String(h),
+    };
+  });
+  const tip = { block: { header: { ...metas[0].header, last_block_id: { hash: hash(6).toString('base64') } },
+    data: { txs: ['a','b'] } } };
+  return { metas, tip };
+}
+
+test('compact RPC window follows the REST tip and preserves tx counts and proposer encoding', () => {
+  const { metas, tip } = sample();
+  const result = priorRows(metas.reverse(), tip);
+  assert.deepEqual(result.map(r => r.transactions), [6, 5, 4, 3, 2]);
+  assert.equal(result[0].header.proposer_address, Buffer.alloc(20, 160).toString('base64'));
+  assert.equal(blockRow(tip).transactions, 2);
+});
+
+test('wrong chain, missing height, bad hash link and invalid counts require REST fallback', () => {
+  for (const change of [
+    m => m[1].header.chain_id = 'vota-ash',
+    m => m.splice(3, 1),
+    m => m[3].block_id.hash = 'ab'.repeat(32),
+    m => m[4].num_txs = '-1',
+    m => m[5].header.proposer_address = 'bad',
+  ]) {
+    const { metas, tip } = sample();
+    change(metas);
+    assert.throws(() => priorRows(metas, tip));
+  }
+});

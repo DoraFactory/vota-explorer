@@ -386,6 +386,7 @@
     "chainAccounts": "链上账户"
   },
   "market": {
+    "retry": "重试",
     "reference": "主网参考价",
     "loading": "正在获取报价",
     "unavailable": "暂时无法获取报价",

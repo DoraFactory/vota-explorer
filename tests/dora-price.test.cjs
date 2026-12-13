@@ -124,3 +124,16 @@ test('dashboard prefers the newest valid DORA observation regardless of response
   const latest = { ...cached, asOf: at + 10 };
   assert.equal(newestQuote(latest, data, (at + 10) * 1000), latest);
 });
+
+test('CDN and local retry deadlines cannot outlive a near-expiry backup quote', async t => {
+  let time = 1797150600000;
+  t.mock.method(Date, 'now', () => time);
+  let live = false;
+  const { get } = fixture(t, url => live ? gecko() : url.includes('coingecko.com')
+    ? new Response('Throttled', {status:429}) : backup(3592));
+  const result = await get();
+  assert.match(result.headers['Cache-Control'], /max-age=8, s-maxage=8, stale-while-revalidate=0/);
+  time += 8100;
+  live = true;
+  assert.equal((await get()).body.source, 'CoinGecko');
+});

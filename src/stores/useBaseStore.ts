@@ -66,16 +66,20 @@ export const useBaseStore = defineStore('baseStore', {
     },
     actions: {
         async initial() {
-            this.fetchLatest();
+            this.fetchLatest().catch(() => undefined);
         },
         async clearRecentBlocks() {
             this.recents = [];
         },
         async fetchLatest() {
-            const latest = await this.blockchain.rpc?.getBaseBlockLatest();
+            const client = this.blockchain.rpc;
+            const latest = await client?.getBaseBlockLatest();
+            if (client !== this.blockchain.rpc) return this.latest;
             // Initialization can run before the endpoint is ready. Keep the
             // previous valid block instead of replacing it with undefined.
             if (!latest?.block?.header) return this.latest;
+            if (latest.block.header.chain_id === this.currentChainId &&
+                Number(latest.block.header.height) < Number(this.latest.block.header.height)) return this.latest;
             this.latest = latest;
             if (
                 !this.earlest ||

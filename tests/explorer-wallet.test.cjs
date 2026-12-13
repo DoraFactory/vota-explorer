@@ -116,3 +116,41 @@ test('new accounts with no records have a genuine zero balance', async () => {
   assert.equal(total(row), 0n);
   assert.equal(row.rewards, '0');
 });
+
+const { viewHoldings } = mod.exports;
+test('fast wallet tab switches reuse data, isolated by client, address and denomination', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let calls = 0;
+  const source = { ...client, async getBankBalances() { return { balances: [coin(String(++calls))] }; } };
+  async function view(c = source, a = address(1), force = false) {
+    const row = {};
+    assert.ok(await viewHoldings(c, a, 'peaka', part => Object.assign(row, part), force));
+    return row.bank;
+  }
+  assert.deepEqual(await Promise.all([view(), view()]), [1n, 1n]);
+  assert.equal(await view(), 1n);
+  assert.equal(await view(source, address(2)), 2n);
+  assert.equal(await view({...source}), 3n);
+  assert.equal(await view(source, address(1), true), 4n);
+  t.mock.timers.tick(6001);
+  assert.equal(await view(), 5n);
+  await viewHoldings(source, address(1), 'other', () => {});
+  assert.equal(calls, 6);
+});
+
+test('incomplete holdings never suppress a retry', async () => {
+  let calls = 0;
+  const source = {
+    ...client,
+    async getBankBalances() {
+      if (++calls === 1) throw Error('offline');
+      return { balances: [coin('23')] };
+    }
+  };
+  const row = {};
+  const view = () => viewHoldings(source, address(1), 'peaka', part => Object.assign(row, part));
+  assert.equal(await view(), false);
+  assert.equal(row.bank, undefined);
+  assert.equal(await view(), true);
+  assert.equal(row.bank, 23n);
+});

@@ -6,7 +6,7 @@ import {
   accounts,
   buckets,
   editWatchlist,
-  loadHoldings,
+  viewHoldings,
   normalize,
   readWatchlist,
   storageKey,
@@ -75,7 +75,8 @@ onUnmounted(() => window.removeEventListener('storage', onStorage));
 
 watch(
   [rows, () => chain.endpoint.address, asset, revision],
-  ([list, endpoint, coin], _, cleanup) => {
+  ([list, endpoint, coin, version], previous, cleanup) => {
+    const force = version > 0 && version !== previous?.[3];
     let active = true;
     cleanup(() => {
       active = false;
@@ -88,9 +89,9 @@ watch(
     pending.value = list.length;
     for (const { address } of list) {
       data.value[address] = {};
-      loadHoldings(client, address, coin.base, (part) => {
+      viewHoldings(client, address, coin.base, (part) => {
         if (active) Object.assign(data.value[address], part);
-      })
+      }, force)
         .then((ok) => {
           if (active && !ok) failed.value = true;
         })

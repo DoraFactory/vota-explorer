@@ -100,17 +100,65 @@ export async function loadHoldings(
         }, BigInt(0)),
       })
     ),
-    client
-      .getStakingDelegatorUnbonding(address)
-      .then(({ unbonding_responses }) =>
-        update({
-          unbonding: unbonding_responses.reduce(
-            (n, d) => d.entries.reduce((v, e) => v + amount(e.balance), n),
-            BigInt(0)
-          ),
-        })
-      ),
+    client.getStakingDelegatorUnbonding(address).then(({ unbonding_responses }) =>
+      update({
+        unbonding: unbonding_responses.reduce(
+          (n, d) => d.entries.reduce((v, e) => v + amount(e.balance), n),
+          BigInt(0)
+        ),
+      })
+    ),
     client.getDistributionDelegatorRewards(address).then(({ total }) => update({ rewards: native(total) })),
   ]);
   return results.every((r) => r.status === 'fulfilled');
+}
+
+// Read-only views share one short-lived snapshot. Signing never reads this cache.
+type Snapshot = {
+  values: Holdings;
+  listeners: Set<(part: Holdings) => void>;
+  done: Promise<boolean>;
+  expires: number;
+};
+const snapshots = new WeakMap<CosmosRestClient, Map<string, Snapshot>>();
+export function viewHoldings(
+  client: CosmosRestClient,
+  address: string,
+  denom: string,
+  update: (part: Holdings) => void,
+  force = false
+) {
+  let records = snapshots.get(client);
+  if (!records) {
+    records = new Map();
+    snapshots.set(client, records);
+  }
+  const key = denom + ':' + address;
+  const previous = records.get(key);
+  if (!force && previous && Date.now() < previous.expires) {
+    update(previous.values);
+    previous.listeners.add(update);
+    return previous.done.finally(() => previous.listeners.delete(update));
+  }
+  const values: Holdings = {};
+  const listeners = new Set([update]);
+  const done = loadHoldings(client, address, denom, (part) => {
+    Object.assign(values, part);
+    listeners.forEach((notify) => notify(part));
+  });
+  const entry = { values, listeners, done, expires: Date.now() + 6000 };
+  records.set(key, entry);
+  function evict() {
+    if (records?.get(key) === entry) records.delete(key);
+  }
+  const timer = setTimeout(evict, 6000);
+  return done
+    .then((ok) => {
+      if (!ok) {
+        clearTimeout(timer);
+        evict();
+      }
+      return ok;
+    })
+    .finally(() => listeners.clear());
 }

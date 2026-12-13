@@ -11,7 +11,7 @@ import Pages from 'vite-plugin-pages';
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite';
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     host: '127.0.0.1', port: 5173, strictPort: true,
     proxy: { '/pqc-rpc': { target: 'https://vota-testnet-rpc.dorafactory.org', changeOrigin: true, rewrite: path => path.replace(/^\/pqc-rpc/, '') }, '/pqc-rest': { target: 'https://vota-testnet-rest.dorafactory.org', changeOrigin: true, rewrite: path => path.replace(/^\/pqc-rest/, '') } },
@@ -19,6 +19,13 @@ export default defineConfig({
   plugins: [
     {
       name: 'dora-market-data',
+      transformIndexHtml() {
+        const network = mode === 'production' ? 'vota' : 'vota-testnet';
+        return ['rest', 'rpc'].map(service => ({
+          tag: 'link',
+          attrs: { rel: 'preconnect', href: `https://${network}-${service}.dorafactory.org`, crossorigin: 'anonymous' },
+        }));
+      },
       configureServer(server) {
         server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
       },
@@ -99,4 +106,4 @@ export default defineConfig({
   optimizeDeps: {
     entries: ['./src/**/*.vue'],
   },
-});
+}));

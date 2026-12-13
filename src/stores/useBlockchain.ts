@@ -21,7 +21,6 @@ import {
   useStakingStore,
   useWalletStore,
 } from '.';
-import { useBlockModule } from '@/modules/[chain]/block/block';
 import { DEFAULT } from '@/libs';
 import { hexToRgb, rgbToHsl } from '@/libs/utils';
 
@@ -142,27 +141,30 @@ export const useBlockchain = defineStore('blockchain', {
       //     global.current
       // }
       useWalletStore().$reset();
-      await this.randomSetupEndpoint();
-      await useStakingStore().init();
-      useBankStore().initial();
+      await this.setupEndpoint();
       useBaseStore().initial();
       useGovStore().initial();
       useMintStore().initial();
-      useBlockModule().initial();
+      const client = this.rpc;
+      await useStakingStore().init().catch(() => undefined);
+      if (this.rpc === client) useBankStore().initial();
     },
 
-    async randomSetupEndpoint() {
+    async setupEndpoint() {
       const end = localStorage.getItem(`endpoint-${this.chainName}`);
+      const all = this.current?.endpoints?.rest;
+      if (!all?.length) return;
+      // Retire the dead IT Rocket hostname even in previously saved selections.
       if (end) {
-        this.setRestEndpoint(JSON.parse(end));
-      } else {
-        const all = this.current?.endpoints?.rest;
-        if (all) {
-          const rn = Math.random();
-          const endpoint = all[Math.floor(rn * all.length)];
-          await this.setRestEndpoint(endpoint);
-        }
+        try {
+          const saved = JSON.parse(end);
+          if (typeof saved?.address === 'string' &&
+              new URL(saved.address).hostname !== 'doravota-mainnet-api.itrocket.net') {
+            return this.setRestEndpoint(saved);
+          }
+        } catch { /* Reset malformed endpoint preferences. */ }
       }
+      await this.setRestEndpoint(all[0]);
     },
 
     async setRestEndpoint(endpoint: Endpoint) {

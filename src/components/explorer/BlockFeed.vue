@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 import { useFormatter, useBlockchain } from '@/stores';
-import type { Block } from '@/types';
+import type { FeedRow } from '@/libs/blockFeed';
 import Glyph from './Glyph.vue';
-defineProps<{ blocks: Block[] }>();
+defineProps<{ blocks: FeedRow[] }>();
 const format = useFormatter();
 const chain = useBlockchain();
 const now = ref(Date.now());
@@ -23,11 +23,11 @@ function age(time: string) {
       <span>{{ $t('explorer.height') }}</span><span>{{ $t('explorer.proposer') }}</span>
       <span>{{ $t('explorer.txs') }}</span><span>{{ $t('explorer.age') }}</span>
     </div>
-    <RouterLink class="v-feed-row" v-for="{ block } in blocks" :key="block.header.height"
+    <RouterLink class="v-feed-row" v-for="block in blocks" :key="block.header.height"
       :to="'/' + chain.chainName + '/block/' + block.header.height">
       <strong><Glyph name="cube" />{{ block.header.height }}</strong>
       <span class="truncate" :title="block.header.proposer_address">{{ format.validator(block.header.proposer_address) || block.header.proposer_address }}</span>
-      <span>{{ block.data?.txs?.length ?? 0 }}</span>
+      <span>{{ block.transactions }}</span>
       <time :title="block.header.time" :datetime="block.header.time">{{ age(block.header.time) }}</time>
     </RouterLink>
     <div v-if="!blocks.length" class="p-8 text-center text-secondary">{{ $t('explorer.empty') }}</div>

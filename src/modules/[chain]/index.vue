@@ -1,6 +1,5 @@
 <script lang="ts" setup>
-import MdEditor from 'md-editor-v3';
-import PriceMarketChart from '@/components/charts/PriceMarketChart.vue';
+import { defineAsyncComponent } from 'vue';
 
 import { Icon } from '@iconify/vue';
 import {
@@ -17,7 +16,10 @@ import { computed } from '@vue/reactivity';
 import AccountQueryNotice from '@/components/AccountQueryNotice.vue';
 import NetworkOverview from '@/components/explorer/NetworkOverview.vue';
 import ProposalListItem from '@/components/ProposalListItem.vue';
-import ArrayObjectElement from '@/components/dynamic/ArrayObjectElement.vue'
+const ArrayObjectElement = defineAsyncComponent(() => import('@/components/dynamic/ArrayObjectElement.vue'));
+const PriceMarketChart = defineAsyncComponent(() => import('@/components/charts/PriceMarketChart.vue'));
+const MdEditor = defineAsyncComponent(() => import('md-editor-v3'));
+const showVersions = ref(false);
 
 const props = defineProps(['chain']);
 
@@ -34,7 +36,7 @@ const coinInfo = computed(() => {
 
 watch(() => blockchain.chainName, () => {
   store.loadDashboard();
-  paramStore.handleAbciInfo();
+  paramStore.handleAbciInfo().catch(() => undefined);
 }, { immediate: true });
 watch(() => [walletStore.currentAddress, blockchain.endpoint?.address], () => {
   walletStore.loadMyAsset();
@@ -361,16 +363,16 @@ const amount = computed({
       </div>
     </div>
 
-    <details class="v-card mt-5">
+    <details class="v-card mt-5" @toggle="showVersions = true">
       <summary class="p-6 cursor-pointer font-semibold">{{ $t('index.app_versions') }}</summary>
       <div class="px-5 pb-5 overflow-auto">
-        <ArrayObjectElement :value="paramStore.appVersion?.items" :thead="false" />
+        <ArrayObjectElement v-if="showVersions" :value="paramStore.appVersion?.items" :thead="false" />
       </div>
     </details>
-    <details v-if="!store.coingeckoId" class="v-card mt-5">
+    <details v-if="!store.coingeckoId" class="v-card mt-5" @toggle="showVersions = true">
       <summary class="p-6 cursor-pointer font-semibold">{{ $t('index.node_info') }}</summary>
       <div class="px-5 pb-5 overflow-auto">
-        <ArrayObjectElement :value="paramStore.nodeVersion?.items" :thead="false" />
+        <ArrayObjectElement v-if="showVersions" :value="paramStore.nodeVersion?.items" :thead="false" />
       </div>
     </details>
   </div>

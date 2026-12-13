@@ -385,6 +385,7 @@
     "chainAccounts": "Network accounts"
   },
   "market": {
+    "retry": "Retry",
     "reference": "Mainnet price",
     "loading": "Loading price",
     "unavailable": "Price unavailable",

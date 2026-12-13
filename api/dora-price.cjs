@@ -48,7 +48,7 @@ async function refresh() {
   }
   if (!usable(quote)) throw Error('No recent quote');
   if (!usable(cached) || quote.asOf >= cached.asOf) cached = quote;
-  nextAttempt = Date.now() + 60000;
+  nextAttempt = Math.min(Date.now() + 60000, (cached.asOf + maximumAge) * 1000);
 }
 
 module.exports = async function handler(req, res) {
@@ -73,7 +73,13 @@ module.exports = async function handler(req, res) {
     res.statusCode = 503;
     return res.end('{}');
   }
-  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=120, stale-while-revalidate=60');
+  // Do not let a nearly expired backup keep fresh observations off the CDN.
+  const remaining = Math.floor(cached.asOf + maximumAge - Date.now() / 1000);
+  if (remaining > 0) {
+    const ttl = Math.min(120, remaining);
+    const stale = Math.min(60, remaining - ttl);
+    res.setHeader('Cache-Control', `public, max-age=${Math.min(15, ttl)}, s-maxage=${ttl}, stale-while-revalidate=${stale}`);
+  }
   res.statusCode = 200;
   res.end(JSON.stringify(cached));
 };

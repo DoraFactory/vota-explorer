@@ -21,12 +21,12 @@ export class BaseRestClient<R extends AbstractRegistry> {
     this.endpoint = endpoint;
     this.registry = registry;
   }
-  async request<T>(request: Request<T>, args: Record<string, any>, query = "") {
+  async request<T>(request: Request<T>, args: Record<string, any>, query = "", signal?: AbortSignal) {
     let url = `${this.endpoint}${request.url}${query}`;
     Object.keys(args).forEach((k) => {
       url = url.replace(`{${k}}`, args[k] || "");
     });
-    return fetchData<T>(url, request.adapter);
+    return fetchData<T>(url, request.adapter, signal);
   }
 }
 
@@ -247,7 +247,7 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
     return this.request(this.registry.base_tendermint_abci_query, {});
   }
   async getBaseBlockLatest() {
-    return this.request(this.registry.base_tendermint_block_latest, {});
+    return this.request(this.registry.base_tendermint_block_latest, {}, "", AbortSignal.timeout(12000));
   }
   async getBaseBlockAt(height: string | number) {
     return this.request(this.registry.base_tendermint_block_height, { height });

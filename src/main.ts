@@ -3,7 +3,7 @@ import App from '@/App.vue';
 import i18n from '@/plugins/i18n';
 import '@/style.css';
 import '@/explorer.css';
-import { createApp, ref } from 'vue';
+import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import LazyLoad from 'lazy-load-vue3';
 
@@ -24,11 +24,15 @@ app.mount('#app');
 
 // fetch latest block every 6s
 const blockStore = useBaseStore();
-const requestCounter = ref(0);
-setInterval(() => {
-  requestCounter.value += 1;
-  if (requestCounter.value < 5) {
-    // max allowed request
-    blockStore.fetchLatest().finally(() => (requestCounter.value -= 1));
+let polling = false;
+setInterval(async () => {
+  if (polling) return;
+  polling = true;
+  try {
+    await blockStore.fetchLatest();
+  } catch {
+    // Keep the last good block, then retry on the next tick.
+  } finally {
+    polling = false;
   }
 }, 6000);
