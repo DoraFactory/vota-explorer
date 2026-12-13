@@ -256,6 +256,9 @@
     "operator_addr": "Operator Address",
     "hex_addr": "Hex Address",
     "signer_addr": "Signer Address",
+    "consensus_key": "Consensus key",
+    "unknown_key": "Unknown",
+    "view_consensus_key": "View full public key",
     "consensus_pub_key": "Consensus Public Key"
   },
   "statesync": {

@@ -257,7 +257,10 @@
     "operator_addr": "操作员地址",
     "hex_addr": "Hex 地址",
     "signer_addr": "验证人地址",
-    "consensus_pub_key": "验证人公钥"
+    "consensus_key": "共识密钥",
+    "unknown_key": "未知",
+    "view_consensus_key": "查看完整公钥",
+    "consensus_pub_key": "共识公钥"
   },
   "statesync": {
     "title": "What's State Sync?",

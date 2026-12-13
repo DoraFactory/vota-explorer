@@ -12,6 +12,7 @@ import { computed } from '@vue/reactivity';
 import { onMounted, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import { useI18n } from 'vue-i18n';
+import ConsensusKeyBadge from '@/components/explorer/ConsensusKeyBadge.vue';
 import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
 import Glyph from '@/components/explorer/Glyph.vue';
 import type { Key, SlashingParam, Validator,SigningInfo } from '@/types';
@@ -283,9 +284,10 @@ watch(() => staking.validators.length > 0, (ready) => {
                             {{ $t('staking.rank') }}
                             </th>
                             <th scope="col" class="uppercase">{{ $t('staking.validator') }}</th>
+                            <th scope="col">{{ $t('staking.consensus_key') }}</th>
                             <th scope="col" class="text-right uppercase">{{ $t('staking.voting_power') }}</th>
                             <th scope="col" class="text-right cursor-pointer">
-                                <div class="tooltip tooltip-info tooltip-bottom before:max-w-[30rem] inline-flex items-center gap-1"
+                                <div class="tooltip tooltip-info tooltip-bottom before:max-w-[14rem] before:whitespace-normal inline-flex items-center gap-1"
                                     :data-tip="`Uptime is calculated in a ${slashing.signed_blocks_window}-block signed window.`">
                                     <span>{{ $t('module.uptime') }}</span>
                                     <Icon icon="material-symbols:info-outline" />
@@ -319,8 +321,11 @@ watch(() => staking.validators.length > 0, (ready) => {
                                     </span>
                                 </RouterLink>
                             </td>
+                            <td class="validator-algorithm">
+                                <ConsensusKeyBadge :pubkey="v.consensus_pubkey" />
+                            </td>
                             <!-- 👉 Voting Power -->
-                            <td class="text-right" :data-label="$t('staking.voting_power')">
+                            <td class="text-right validator-power" :data-label="$t('staking.voting_power')">
                                 <div class="flex flex-col">
                                     <h6 class="text-sm font-weight-medium whitespace-nowrap ">
                                         {{
@@ -349,7 +354,7 @@ watch(() => staking.validators.length > 0, (ready) => {
                             </td>
                             <!-- 👉 get uptime -->
                             <td
-                                class="text-right text-sm" :data-label="$t('module.uptime')"
+                                class="text-right text-sm validator-uptime" :data-label="$t('module.uptime')"
                             >
                                 {{ uptimeText(v.consensus_pubkey) }}
                             </td>
@@ -362,7 +367,7 @@ watch(() => staking.validators.length > 0, (ready) => {
                                 }}
                             </td>
                             <!-- 👉 Action -->
-                            <td class="text-center">
+                            <td class="text-center validator-actions">
                                 <div
                                     v-if="v.jailed"
                                     class="badge badge-error gap-2 text-white"
@@ -501,7 +506,7 @@ watch(() => staking.validators.length > 0, (ready) => {
     font-size: 12px;
     background: color-mix(in srgb, currentColor 11%, transparent);
 }
-.validator-link { gap: 12px; max-width: min(300px, 24vw); }
+.validator-link { gap: 12px; max-width: min(300px, 22vw); }
 .validator-avatar {
     position: relative;
     flex: none;
@@ -552,10 +557,18 @@ watch(() => staking.validators.length > 0, (ready) => {
     .stake-action:hover svg { transform: translateX(2px); }
 }
 .stake-action:active { transform: scale(.96); }
-@media (max-width: 930px) {
+@media (max-width: 1080px) {
     .staking-table th, .staking-table td { padding: 14px 8px; }
     .validator-link { gap: 8px; }
     .staking-stats dt { font-size: 12px; }
+    .validator-actions > div { flex-direction: column; }
+}
+@media (min-width: 821px) and (max-width: 980px) {
+    .staking-table th, .staking-table td { padding-inline: 5px; }
+    .validator-link { max-width: 17vw; }
+    .validator-avatar { width: 30px; height: 30px; }
+    .stake-action { padding-inline: 9px; }
+    .stake-action svg { display: none; }
 }
 @media (max-width: 820px) {
     .staking-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px 0; row-gap: 22px; }
@@ -570,20 +583,22 @@ watch(() => staking.validators.length > 0, (ready) => {
         grid-template-columns: 30px 1.8fr 1fr minmax(22%, auto);
         align-items: center;
         padding: 18px 16px;
-        gap: 14px 0;
+        row-gap: 4px;
     }
     .staking-table tr + tr { border-top: 1px solid var(--line); }
     .staking-table tr td { padding: 0; border: none; font-size: 14px; min-width: 0; }
     .validator-rank { width: 22px; height: 22px; font-size: 11px; margin: 0; }
-    .validator-link { max-width: none; margin-right: 8px; }
-    .validator-avatar { width: 34px; height: 34px; }
+    .validator-link { position: relative; max-width: none; margin-right: 8px; padding-left: 42px; }
+    .validator-avatar { position: absolute; left: 0; top: 6px; width: 34px; height: 34px; }
+    .validator-site { display: none; }
     .validator-share { justify-content: flex-start; }
-    .staking-table td:nth-child(2) { grid-column: 2/4; }
-    .staking-table td:nth-child(6) { grid-area: 1/4; justify-self: end; }
-    .staking-table td:nth-child(6) > div { flex-direction: column; }
-    .staking-table td:nth-child(3) { grid-column: 1/3; text-align: left; }
+    .staking-table td:first-child { grid-row: 1/3; }
+    .staking-table td:nth-child(2) { grid-area: 1/2/2/4; align-self: end; }
+    .staking-table tr .validator-algorithm { grid-area: 2/2/3/4; align-self: start; padding-left: 42px; line-height: 1; }
+    .staking-table .validator-actions { grid-area: 1/4/3/5; justify-self: end; }
+    .staking-table .validator-power { grid-column: 1/3; text-align: left; }
     .staking-table td h6 { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
-    .staking-table td[data-label] { align-self: start; line-height: 20px; }
+    .staking-table td[data-label] { margin-top: 10px; align-self: start; line-height: 20px; }
     .staking-table td[data-label]::before {
         content: attr(data-label);
         display: block;
@@ -594,7 +609,7 @@ watch(() => staking.validators.length > 0, (ready) => {
         margin-bottom: 3px;
         white-space: normal;
     }
-    .staking-table td:nth-child(4) { text-align: center; }
+    .staking-table .validator-uptime { text-align: center; }
     .stake-action { min-height: 40px; padding-inline: 12px; }
 }
 @media (max-width: 480px) {

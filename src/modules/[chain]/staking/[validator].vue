@@ -9,6 +9,7 @@ import {
 } from '@/stores';
 import { onMounted, computed, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
+import ConsensusKeyBadge from '@/components/explorer/ConsensusKeyBadge.vue';
 import CommissionRate from '@/components/ValidatorCommissionRate.vue';
 import {
   consensusPubkeyToHexAddress,
@@ -214,7 +215,10 @@ const tipMsg = computed(() => {
               </div>
             </div>
             <div class="mx-2">
-              <h4>{{ v.description?.moniker }}</h4>
+              <div class="flex items-center flex-wrap gap-2">
+                <h4>{{ v.description?.moniker }}</h4>
+                <ConsensusKeyBadge v-if="v.operator_address" :pubkey="v.consensus_pubkey" />
+              </div>
               <div class="text-sm mb-4">
                 {{ v.description?.identity || '-' }}
               </div>
@@ -496,7 +500,10 @@ const tipMsg = computed(() => {
                   @click="copyWebsite(JSON.stringify(v.consensus_pubkey) || '')"
                 />
               </div>
-            <div class="text-xs">{{ v.consensus_pubkey }}</div>
+            <details v-if="v.consensus_pubkey" class="mt-1 text-xs">
+              <summary class="cursor-pointer text-primary">{{ $t('staking.view_consensus_key') }}</summary>
+              <pre class="mt-2 p-3 rounded-lg bg-base-200 whitespace-pre-wrap break-all">{{ JSON.stringify(v.consensus_pubkey, null, 2) }}</pre>
+            </details>
           </div>
         </div>
       </div>

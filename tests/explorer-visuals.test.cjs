@@ -54,3 +54,23 @@ test('network periods use localized whole units and keep the exact time', () => 
   assert.equal(durationLabel('1.125s', 'en'), '1.125s');
   assert.equal(durationLabel(undefined, 'cn'), '—');
 });
+
+const { consensusKeyAlgorithm } = loadSource('libs/address.ts');
+
+test('staking badges use the exact consensus key type for each validator', () => {
+  for (const [type, name] of [
+    ['/cosmos.crypto.ed25519.PubKey', 'Ed25519'],
+    ['/cosmos.crypto.mldsa65.PubKey', 'ML-DSA-65'],
+    ['/cosmos.crypto.secp256k1.PubKey', 'secp256k1'],
+  ]) {
+    assert.equal(consensusKeyAlgorithm({ '@type': type }), name);
+  }
+});
+
+test('missing, unknown or unrelated key types never imply a consensus algorithm', () => {
+  for (const key of [null, undefined, {}, { key: Buffer.alloc(32).toString('base64') },
+    { '@type': '/other.crypto.ed25519.PubKey' }, { '@type': '/cosmos.crypto.mldsa65.PrivKey' },
+    { algorithm: 'ML-DSA-65' }]) {
+    assert.equal(consensusKeyAlgorithm(key), null);
+  }
+});
