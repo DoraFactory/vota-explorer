@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { useBlockchain, useFormatter } from '@/stores';
 import { PageRequest, type Connection, type Pagination } from '@/types';
@@ -40,11 +41,11 @@ function pageload(p: number) {
   <div>
     <div class="v-card connection-picker">
       <div class="flex flex-wrap gap-4  items-center">
-        <h2 class="card-title py-4">{{ $t('ibc.title') }}</h2>
-        <div class="tabs tabs-boxed bg-transparent">
-          <button class="tab" :class="{ 'tab-active': tab === 'registry' }" @click="tab = 'registry'">{{ $t('ibc.registry') }}</button>
-          <button class="tab" :class="{ 'tab-active': tab === 'favorite' }" @click="tab = 'favorite'">{{ $t('explorer.byId') }}</button>
-        </div>
+        <h2 class="card-title">{{ $t('ibc.title') }}</h2>
+        <SegmentedControl :aria-label="$t('ibc.title')">
+          <button class="tab" :class="{ 'tab-active': tab === 'registry' }" :aria-pressed="tab === 'registry'" @click="tab = 'registry'">{{ $t('ibc.registry') }}</button>
+          <button class="tab" :class="{ 'tab-active': tab === 'favorite' }" :aria-pressed="tab === 'favorite'" @click="tab = 'favorite'">{{ $t('explorer.byId') }}</button>
+        </SegmentedControl>
       </div>
       <div>
         <div v-show="tab === 'registry'" class="flex flex-wrap gap-1 p-4 ">
@@ -54,8 +55,8 @@ function pageload(p: number) {
         </div>
         <div v-show="tab === 'favorite'" class="flex flex-wrap gap-1 p-4 ">
           <div class="flex items-center flex-wrap gap-2">
-            <span class="px-2">{{ $t('ibc.connection_id') }}</span>
-            <input v-model="ibcStore.connectionId" type=number class="input input-bordered w-32" min="0"
+            <label for="connection-number">{{ $t('ibc.connection_id') }}</label>
+            <input id="connection-number" v-model="ibcStore.connectionId" type="number" class="input input-bordered w-32" min="0"
               :max="pageResponse.total || 0" :placeholder="`0~${pageResponse.total}`" />
             <button class="btn btn-primary" @click="ibcStore.showConnection()">{{ $t('ibc.btn_apply') }}</button>
           </div>
@@ -69,11 +70,10 @@ function pageload(p: number) {
 </template>
 
 <style scoped>
-.connection-picker { padding:0 22px 18px; }
-.connection-picker>div:first-child { justify-content:space-between; }
+.connection-picker { padding:20px 24px; }
+.connection-picker>div:first-child { justify-content:space-between; margin-bottom:16px; }
 .connection-picker>div:nth-child(2)>div { padding:0; }
 @media(max-width:600px) {
-  .connection-picker>div:first-child { gap:0; }
-  .connection-picker .tabs { margin-top:0; }
+  .connection-picker { padding:18px; }
 }
 </style>

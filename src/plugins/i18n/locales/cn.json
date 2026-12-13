@@ -110,6 +110,7 @@
     "error": "区块链上没有这个账号！"
   },
   "block": {
+    "unavailable": "暂时无法读取这个区块",
     "estimated_time": "预计时间",
     "countdown_for_block": "倒计时区块",
     "countdown_for_block_input": "请输入一个新的目标高度",
@@ -198,7 +199,7 @@
     "trust_level": "信任级别",
     "trusting_period": "信任周期",
     "unbonding_period": "赎回周期",
-    "max_clock_drift": "Max clock drift",
+    "max_clock_drift": "最大时钟偏差",
     "frozen_height": "冻结高度",
     "latest_height": "解冻高度",
     "upgrade_parameters": "升级参数",

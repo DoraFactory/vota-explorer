@@ -292,12 +292,12 @@ function openWallet() {
             </div>
           </div>
         <div v-if="wallet.currentAddress && snapshot && !pendingChange && !pending" class="pqc-actions">
-          <button class="btn btn-outline" :disabled="pqc.busy" @click="connect">{{ connectionState === 'connecting' ? t('正在连接…','Connecting…') : connectionState === 'connected' ? t('重新连接签名器','Reconnect signer') : t('连接 PQC 签名器','Connect PQC Signer') }}</button>
-          <button v-if="!policy" class="btn btn-primary" :disabled="pqc.busy || keysPaused" @click="manage('register')">{{ t('开启 PQC 保护','Enable PQC protection') }}</button>
-          <button v-else-if="!policy.self_enforced" class="btn btn-primary" :disabled="pqc.busy || paused" @click="manage('enable')">{{ t('重新开启保护','Re-enable protection') }}</button>
-          <button v-if="policy && required" class="btn btn-primary" :disabled="pqc.busy || paused" @click="openTransfer">{{ t('转账','Send DORA') }}</button>
-          <button v-if="policy" class="btn btn-outline" :disabled="pqc.busy || keysPaused || wrongRotationOwner" @click="manage('rotate')">{{ t('轮换签名密钥','Rotate signing key') }}</button>
-          <button v-if="policy?.self_enforced && snapshot.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_OPTIONAL'" class="btn btn-ghost text-error" :disabled="pqc.busy || paused" @click="manage('disable')">{{ t('关闭保护','Turn off protection') }}</button>
+          <button class="btn btn-outline" :disabled="pqc.busy" @click="connect"><Glyph name="plugin" />{{ connectionState === 'connecting' ? t('正在连接…','Connecting…') : connectionState === 'connected' ? t('重新连接签名器','Reconnect signer') : t('连接 PQC 签名器','Connect PQC Signer') }}</button>
+          <button v-if="!policy" class="btn btn-primary" :disabled="pqc.busy || keysPaused" @click="manage('register')"><Glyph name="shield" />{{ t('开启 PQC 保护','Enable PQC protection') }}</button>
+          <button v-else-if="!policy.self_enforced" class="btn btn-primary" :disabled="pqc.busy || paused" @click="manage('enable')"><Glyph name="shield" />{{ t('重新开启保护','Re-enable protection') }}</button>
+          <button v-if="policy && required" class="btn btn-primary" :disabled="pqc.busy || paused" @click="openTransfer"><Glyph name="arrow" />{{ t('转账','Send DORA') }}</button>
+          <button v-if="policy" class="btn btn-outline" :disabled="pqc.busy || keysPaused || wrongRotationOwner" @click="manage('rotate')"><Glyph name="refresh" />{{ t('轮换签名密钥','Rotate signing key') }}</button>
+          <button v-if="policy?.self_enforced && snapshot.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_OPTIONAL'" class="btn pqc-danger" :disabled="pqc.busy || paused" @click="manage('disable')"><Glyph name="shieldOff" />{{ t('关闭保护','Turn off protection') }}</button>
         </div>
         <p v-if="wallet.currentAddress && snapshot && !pendingChange && !pending" class="mt-4 text-sm" v-show="connectionState === 'idle'">{{ t('连接时会读取 Keplr 当前账户的地址和公钥，用于匹配 PQC 密钥；不会签署或发送交易。', 'Connecting reads your current Keplr address and public key to match the PQC key. It does not sign or send a transaction.') }}</p>
         <p v-if="connectionState !== 'idle'" role="status" aria-live="polite" class="pqc-note" :class="connectionState === 'error' ? 'text-error' : connectionState === 'connected' ? 'text-success' : ''">{{ connectionMessage }}</p>
@@ -362,7 +362,7 @@ function openWallet() {
 .pqc-hero>div { max-width:50%; }
 .pqc-network { display:flex; gap:9px; align-items:center; font-size:12px; color:#ffb579; font-weight:500; letter-spacing:.025em; }
 .pqc-network span { height:6px; width:6px; border-radius:100%; background:#ff8a36; }
-.pqc-hero h1 { font-weight:600; font-size:54px; letter-spacing:-.06em; line-height:1.13; margin:9px 0 12px; }
+.pqc-hero h1 { font-weight:770; font-size:56px; letter-spacing:-.04em; line-height:1.13; margin:9px 0 12px; }
 .pqc-hero h1 span { color:#ff8a3d; }
 .pqc-hero p { color:#c8c8d0; max-width:485px; font-size:16px; }
 .pqc-hero button { margin-top:24px; min-height:46px; }
@@ -378,13 +378,13 @@ function openWallet() {
 .pqc-stack .text-warning { color:var(--accent); }
 .pqc-stack .text-error { color:var(--fallback-er, #e75858); }
 .pqc-stack .text-success { color:var(--green); }
-.pqc-setup h2,.pqc-account h2 { font-size:22px; }
+.pqc-setup h2,.pqc-account h2 { font-size:23px; font-weight:710; }
 .pqc-setup ol { counter-reset:stage; margin-top:30px; }
 .pqc-setup li { counter-increment:stage; position:relative; padding:2px 0 32px 61px; }
 .pqc-setup li:last-child { padding-bottom:0; }
-.pqc-setup li:before { content:counter(stage,decimal-leading-zero); position:absolute; left:0; top:0; width:42px; height:42px; display:grid; place-items:center; color:var(--accent); font-weight:600; background:var(--soft); border-radius:14px; }
+.pqc-setup li:before { content:counter(stage,decimal-leading-zero); position:absolute; left:0; top:0; width:42px; height:42px; display:grid; place-items:center; color:var(--accent); font-weight:600; background:var(--soft); border:1px solid color-mix(in srgb,var(--accent) 18%,transparent); border-radius:14px; }
 .pqc-setup li:not(:last-child):after { content:''; position:absolute; top:50px; bottom:8px; left:20px; border-left:1px dashed var(--stroke); }
-.pqc-setup h3 { font-weight:600; font-size:16px; letter-spacing:-.025em; margin-bottom:6px; }
+.pqc-setup h3 { font-weight:665; font-size:17px; letter-spacing:-.015em; margin-bottom:6px; }
 .pqc-setup p { max-width:570px; }
 .pqc-row,.pqc-address,.pqc-info h2,.pqc-keys>div>div,.pqc-algorithms,.pqc-actions,.pqc-help summary { display:flex; align-items:center; gap:12px; }
 .pqc-address,.pqc-row,.pqc-algorithms,.pqc-actions { flex-wrap:wrap; }
@@ -396,7 +396,7 @@ function openWallet() {
 .pqc-info h2 svg,.pqc-keys svg { color:var(--accent); }
 .pqc-info p,.pqc-help p { margin-top:12px; }
 .pqc-stack .pqc-help { padding-block:19px; }
-.pqc-help summary { cursor:pointer; font-weight:500; }
+.pqc-help summary { cursor:pointer; font-weight:600; }
 .pqc-help summary::-webkit-details-marker { display:none; }
 .pqc-help[open] svg { transform:rotate(180deg); }
 .pqc-address { background:var(--bg-active); font:13px/1.6 ui-monospace, monospace; padding:13px; margin-top:18px; border-radius:12px; gap:10px; }
@@ -404,10 +404,10 @@ function openWallet() {
 .pqc-address a:hover { color:var(--accent); }
 .pqc-address svg,.pqc-address span { color:var(--muted); }
 .pqc-keys { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:20px; }
-.pqc-keys>div { padding:16px; border:1px solid var(--stroke); border-radius:13px; }
+.pqc-keys>div { padding:16px; background:var(--bg-active); border:1px solid var(--stroke); border-radius:15px; }
 .pqc-keys>div>div,.pqc-algorithms { color:var(--text-secondary); font-size:13px; gap:8px; }
-.pqc-keys span { margin-left:auto; }
-.pqc-keys strong { display:block; margin-top:9px; font-size:16px; letter-spacing:-.02em; font-weight:600; }
+.pqc-keys span { margin-left:auto; font-variant-numeric:tabular-nums; background:var(--raised); border-radius:7px; padding:2px 7px; }
+.pqc-keys strong { display:block; margin-top:9px; font-size:16px; letter-spacing:-.015em; font-weight:670; }
 .pqc-algorithms { margin:18px 0; }
 .pqc-algorithms span { padding:4px 8px; background:var(--raised); color:var(--text-main); border-radius:7px; font-size:12px; }
 .pqc-note { padding:14px 16px; background:var(--bg-active); border-radius:12px; margin-top:16px; border-left:3px solid var(--accent); }
@@ -419,6 +419,13 @@ function openWallet() {
 .pqc-recovery dd { margin-top:4px; font-size:17px; overflow-wrap:anywhere; }
 .pqc-actions { border-top:1px solid var(--stroke); padding-top:20px; margin-top:20px; gap:10px; }
 .pqc-stack .btn { min-height:42px; height:auto; padding-block:9px; font-size:14px; }
+.pqc-actions .btn { flex:1 1 auto; }
+.pqc-actions .pqc-danger {
+  color:var(--danger-ink,#ff9797);
+  border:1px solid color-mix(in srgb,currentColor 22%,transparent);
+  background:color-mix(in srgb,currentColor 7%,transparent);
+}
+.pqc-actions .pqc-danger:hover:not(:disabled) { background:color-mix(in srgb,currentColor 13%,transparent); }
 .pqc-stack .btn-sm { min-height:36px; font-size:13px; }
 .pqc-stack .btn svg { width:16px; height:16px; }
 .pqc-history .font-mono { background:var(--raised); padding:12px; border-radius:10px; display:block; }
@@ -432,7 +439,7 @@ function openWallet() {
   .pqc-hero,.pqc-hero.compact { padding:23px 20px; border-radius:18px; margin-bottom:16px; }
   .pqc-hero>div { max-width:100%; }
   .pqc-hero h1 { font-size:36px; margin:8px 0 24px; }
-  .pqc-art { right:-30px; width:190px; height:112px; top:0; }
+  .pqc-art { right:0; width:158px; height:112px; top:0; }
   .pqc-hero p { font-size:14px; }
   .pqc-hero button { width:100%; margin-top:18px; }
   .pqc-stack>.v-card { padding:19px; }
@@ -446,6 +453,10 @@ function openWallet() {
   .pqc-setup li { padding-left:46px; padding-bottom:20px; }
   .pqc-setup li:before { width:33px; height:33px; border-radius:11px; font-size:13px; }
   .pqc-setup li:not(:last-child):after { top:40px; left:16px; }
-  .pqc-actions .btn { flex:1 1 150px; }
+  .pqc-actions .btn { flex:1 1 148px; padding-inline:9px; gap:6px; min-height:44px; }
+}
+@media(max-width:359px) {
+  .pqc-art { width:124px; }
+  .pqc-hero h1 { font-size:31px; }
 }
 </style>

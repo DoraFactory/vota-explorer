@@ -1,10 +1,17 @@
 <script lang="ts" setup>
+import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
 import { useGovStore } from '@/stores';
 import ProposalListItem from '@/components/ProposalListItem.vue';
 import { ref, onMounted } from 'vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { PageRequest } from '@/types';
 
+const filters = [
+    { id: '1', name: 'gov.deposit' },
+    { id: '2', name: 'gov.voting' },
+    { id: '3', name: 'gov.passed' },
+    { id: '4', name: 'gov.rejected' },
+];
 const tab = ref('2');
 const store = useGovStore();
 const pageRequest = ref(new PageRequest())
@@ -20,10 +27,6 @@ onMounted(() => {
     });
 });
 
-const changeTab = (val: '1' | '2' | '3' | '4') => {
-    tab.value = val;
-};
-
 function page(p: number) {
     pageRequest.value.setPage(p)
     store.fetchProposals(tab.value, pageRequest.value)
@@ -32,13 +35,11 @@ function page(p: number) {
 </script>
 <template>
     <div>
-        <div class="tabs tabs-boxed bg-transparent mb-4 text-center">
-            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '1' }" @click="changeTab('1')">{{ $t('gov.deposit') }}</button>
-            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '2' }" @click="changeTab('2')">{{ $t('gov.voting') }}</button>
-            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '3' }" @click="changeTab('3')">{{ $t('gov.passed') }}</button>
-            <button class="tab text-gray-400 uppercase" :class="{ 'tab-active': tab === '4' }"
-                @click="changeTab('4')">{{ $t('gov.rejected') }}</button>
-        </div>
+        <SegmentedControl class="mb-5" :aria-label="$t('module.governance')">
+            <button v-for="filter in filters" :key="filter.id" class="tab"
+                :class="{ 'tab-active': tab === filter.id }" :aria-pressed="tab === filter.id"
+                @click="tab = filter.id">{{ $t(filter.name) }}</button>
+        </SegmentedControl>
         <ProposalListItem :proposals="store?.proposals[tab]" />
         <PaginationBar :total="store?.proposals[tab]?.pagination?.total" :limit="pageRequest.limit" :callback="page" />
     </div>

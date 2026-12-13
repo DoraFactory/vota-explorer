@@ -1,9 +1,11 @@
 <script lang="ts" setup>
+import { useMediaQuery } from '@vueuse/core';
 import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useDashboard } from '@/stores/useDashboard';
 import { useBlockchain } from '@/stores';
 import Glyph from '@/components/explorer/Glyph.vue';
+import SectionMark from '@/components/explorer/SectionMark.vue';
 import Popover from '@/components/explorer/Popover.vue';
 import NavbarThemeSwitcher from './NavbarThemeSwitcher.vue';
 import NavbarSearch from './NavbarSearch.vue';
@@ -23,10 +25,11 @@ const main = computed(() => primary.flatMap(key => links.value.filter(item => it
 const more = computed(() => links.value.filter(item => !primary.includes(item.title)));
 function selected(item: NavLink) {
   const path = item.to?.path;
-  return route.path === path || (item.title !== 'module.dashboard' && route.path.startsWith(path + '/'));
+  return route.path === path || route.path === path + '/' || (item.title !== 'module.dashboard' && route.path.startsWith(path + '/'));
 }
 const section = computed(() => links.value.find(selected));
-const home = computed(() => section.value?.title === 'module.dashboard');
+const showHeading = computed(() => section.value && !['module.dashboard','module.pqcauth'].includes(section.value.title));
+const small = useMediaQuery('(max-width: 760px)');
 </script>
 <template>
   <div class="v-shell">
@@ -37,7 +40,7 @@ const home = computed(() => section.value?.title === 'module.dashboard');
           <RouterLink v-for="item in main" :key="item.title" :class="{ current: selected(item) }" :to="item.to">
             <Glyph v-if="item.title === 'module.pqcauth'" name="shield" />{{ $t(item.title) }}
           </RouterLink>
-          <Popover class="v-more" :label="$t('explorer.more')">
+          <Popover class="v-more" :class="{ current: more.some(selected) }" :label="$t('explorer.more')">
             <template #trigger>{{ $t('explorer.more') }}<Glyph name="down" /></template>
             <RouterLink v-for="item in more" :key="item.title" :to="item.to">{{ $t(item.title) }}</RouterLink>
             <RouterLink to="/wallet/accounts">{{ $t('explorer.accounts') }}</RouterLink>
@@ -46,13 +49,13 @@ const home = computed(() => section.value?.title === 'module.dashboard');
         </nav>
         <div class="v-tools">
           <ChainProfile />
-          <NavbarSearch v-if="!home" :compact="!!section && section.title !== 'module.pqcauth'" />
+          <NavbarSearch v-if="!section || section.title === 'module.pqcauth'" />
           <NavBarI18n />
           <NavbarThemeSwitcher />
           <NavBarWallet />
           <Popover class="v-mobile" :label="$t('explorer.menu')">
             <template #trigger="{ open }"><Glyph :name="open ? 'close' : 'menu'" /></template>
-            <RouterLink v-for="item in [...main, ...more]" :key="item.title" :to="item.to">
+            <RouterLink v-for="item in [...main, ...more]" :class="{ current: selected(item) }" :key="item.title" :to="item.to">
               {{ $t(item.title) }}<Glyph name="right" />
             </RouterLink>
             <RouterLink to="/wallet/accounts">{{ $t('explorer.accounts') }}</RouterLink>
@@ -61,10 +64,10 @@ const home = computed(() => section.value?.title === 'module.dashboard');
         </div>
       </div>
     </header>
-    <main class="v-wrap vota-page" :class="{ 'v-overview': home }">
-      <div class="v-section-heading" v-if="section && !home && section.title !== 'module.pqcauth'">
-        <h1>{{ $t(section.title) }}</h1>
-        <NavbarSearch inline />
+    <main class="v-wrap vota-page" :class="{ 'v-overview': section?.title === 'module.dashboard' }">
+      <div class="v-section-heading" v-if="section && showHeading">
+        <h1><SectionMark :section="section.title" />{{ $t(section.title) }}</h1>
+        <NavbarSearch :inline="!small" />
       </div>
       <RouterView />
     </main>

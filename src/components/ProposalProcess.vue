@@ -17,10 +17,10 @@ const labels = ['yes', 'no', 'veto', 'abstain'];
   <span v-else>—</span>
 </template>
 <style scoped>
-.vote-shares { display:grid; gap:7px; color:var(--text-secondary); font-size:12px; }
-.vote-shares strong { float:right; color:var(--text-main); font-weight:500; }
+.vote-shares { display:grid; gap:8px; color:var(--text-secondary); font-size:13px; font-weight:500; }
+.vote-shares strong { float:right; color:var(--text-main); font-weight:650; font-variant-numeric:tabular-nums; }
 .vote-track { height:6px; border-radius:5px; overflow:hidden; display:flex; background:var(--raised); }
-.vote-track span { background:var(--green); }
+.vote-track span { background:linear-gradient(100deg,color-mix(in srgb, var(--green) 78%, #258886),var(--green)); }
 .vote-track span:nth-child(2) { background:#fa6f67; }
 .vote-track span:nth-child(3) { background:#c44361; }
 .vote-track span:nth-child(4) { background:#777989; }

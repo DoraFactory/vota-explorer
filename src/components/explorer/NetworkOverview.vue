@@ -81,8 +81,9 @@ const metrics = computed(() => {
 .v-hero:before { content:''; position:absolute; inset:0; background-image:linear-gradient(to right,#ffffff09 1px, transparent 1px),linear-gradient(to bottom,#ffffff09 1px, transparent 1px); background-size:48px 48px; mask-image:linear-gradient(90deg,transparent 10%,#000 85%); }
 .v-hero:after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 65%,#0c0d10); pointer-events:none; }
 .hero-copy { position:relative; z-index:1; width:min(580px,54vw); color:white; }
-h1 { font-size:clamp(42px,3.8vw,60px); line-height:1.13; font-weight:600; letter-spacing:-.06em; margin-bottom:28px; }
-h1 span { color:#ff893f; }
+h1 { font-size:clamp(42px,3.8vw,60px); line-height:1.13; font-weight:770; letter-spacing:-.04em; margin-bottom:28px; }
+h1 span { color:#ff9647; }
+h1:lang(zh) span { letter-spacing:-.015em; }
 .hero-copy :deep(.v-search) { --stroke:#414045; --muted:#a9a9b3; --text-secondary:#b6b7c1; background:#202126ef; min-height:60px; padding:8px 9px 8px 20px; box-shadow:0 10px 24px #0001; font-size:15px; }
 .hero-copy :deep(.v-search button) { width:42px; height:42px; }
 .hero-copy :deep([role=alert]) { background:var(--surface); padding:7px 12px; border-radius:8px; }
@@ -92,16 +93,16 @@ h1 span { color:#ff893f; }
 .v-metrics div+div { border-left:1px solid var(--stroke); }
 dt { display:flex; align-items:center; gap:9px; color:var(--text-secondary); font-size:14px; }
 dt svg { width:18px; color:var(--accent); }
-.v-metrics dd { font-size:30px; letter-spacing:-.045em; font-weight:600; line-height:1.2; margin-top:10px; }
+.v-metrics dd { font-size:32px; letter-spacing:-.03em; font-weight:730; font-variant-numeric:tabular-nums; line-height:1.2; margin-top:10px; }
 dd small { color:var(--muted); font-size:20px; margin-left:4px; }
 .v-dashboard { grid-template-columns:minmax(0,1.9fr) minmax(350px,1fr); gap:22px; margin-bottom:22px; }
 h2 .v-dot { margin:0 0 4px 7px; }
 .supply-figure { display:flex; flex-direction:column; justify-content:center; align-items:center; position:relative; height:204px; margin:0 auto 15px; font-size:13px; color:var(--text-secondary); }
 .supply-figure svg { position:absolute; inset:0; width:100%; height:100%; }
-.supply-figure strong { font-weight:600; font-size:29px; letter-spacing:-.06em; color:var(--text-main); }
+.supply-figure strong { font-weight:740; font-size:30px; letter-spacing:-.035em; color:var(--text-main); }
 .supply-chart dl { padding:0 24px 12px; }
-.supply-chart dl div { display:flex; justify-content:space-between; padding:9px 0; gap:8px; font-weight:500; font-variant-numeric:tabular-nums; }
-.supply-chart dt { font-weight:400; }
+.supply-chart dl div { display:flex; justify-content:space-between; padding:9px 0; gap:8px; font-weight:610; font-variant-numeric:tabular-nums; }
+.supply-chart dt { font-weight:480; }
 .supply-chart dl div+div { border-top:1px solid var(--line); }
 @media(max-width:1260px) { .v-hero { padding-inline:32px; } }
 @media(max-width:960px) {
@@ -116,12 +117,20 @@ h2 .v-dot { margin:0 0 4px 7px; }
   .hero-copy :deep(.v-search) { font-size:13px; min-height:52px; gap:8px; padding:6px 6px 6px 12px; }
   .hero-copy :deep(.v-search button) { width:36px; height:36px; }
   .hero-copy :deep(kbd) { display:none; }
-  .v-metrics { grid-template-columns:repeat(2,1fr); padding:20px 0; row-gap:20px; }
-  .v-metrics div { padding:0 16px; }
+  .v-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); padding:20px 0; row-gap:20px; }
+  .v-metrics div { padding:0 16px; display:flex; flex-direction:column; justify-content:space-between; }
   .v-metrics div:nth-child(odd) { border:none; }
-  .v-metrics dd { font-size:22px; margin-top:6px; }
-  .v-metrics dt { font-size:12px; gap:6px; }
+  .v-metrics dd { font-size:23px; margin-top:8px; }
+  .v-metrics dt { font-size:13px; font-weight:550; gap:6px; }
   .v-metrics, .v-dashboard { margin-bottom:16px; }
   .v-dashboard { gap:16px; }
+}
+@media(max-width:374px) {
+  .v-metrics div { padding:0 11px; }
+  .v-metrics dt { font-size:12px; gap:5px; }
+  .v-metrics dd { font-size:20px; }
+  .v-metrics dt svg { width:16px; flex:none; }
+  .v-card-head h2 { font-size:17px; }
+  .supply-chart dl { padding-inline:14px; font-size:13px; }
 }
 </style>

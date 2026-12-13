@@ -109,6 +109,7 @@
       "error": "Akun tidak ada di dalam rantai"
     },
     "block": {
+      "unavailable": "Blok ini tidak tersedia saat ini.",
       "estimated_time": "Estimasi Waktu",
       "countdown_for_block": "Hitung Mundur Untuk Blok",
       "countdown_for_block_input": "Masukkan Nomor Blok Ke Target Baru",

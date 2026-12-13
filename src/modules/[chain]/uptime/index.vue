@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
 import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { fromHex, toBase64 } from '@cosmjs/encoding';
 import {
@@ -117,23 +118,13 @@ function changeTab(v: string) {
 
 <template>
   <div>
-    <div class="tabs tabs-boxed bg-transparent mb-4">
-      <a
-        class="tab text-gray-400 capitalize"
-        :class="{ 'tab-active': tab === '3' }"
-        @click="changeTab('3')"
-        >{{ $t('uptime.overall') }}</a
-      >
-      <a
-        class="tab text-gray-400 capitalize"
-        :class="{ 'tab-active': tab === '2' }"
-        @click="changeTab('2')"
-        >{{ $t('module.blocks') }}</a
-      >
-      <RouterLink :to="`/${chain}/uptime/customize`">
-        <a class="tab text-gray-400 capitalize">{{ $t('uptime.customize') }}</a>
-      </RouterLink>
-    </div>
+    <SegmentedControl class="mb-5" :aria-label="$t('module.uptime')">
+      <button class="tab" :class="{ 'tab-active': tab === '3' }"
+        :aria-pressed="tab === '3'" @click="changeTab('3')">{{ $t('uptime.overall') }}</button>
+      <button class="tab" :class="{ 'tab-active': tab === '2' }"
+        :aria-pressed="tab === '2'" @click="changeTab('2')">{{ $t('module.blocks') }}</button>
+      <RouterLink class="tab" :to="`/${chain}/uptime/customize`">{{ $t('uptime.customize') }}</RouterLink>
+    </SegmentedControl>
     <div class="bg-base-100 px-5 pt-5">
       <div class="flex items-center gap-x-4">
         <label v-if="chainStore.isConsumerChain" class="text-center">

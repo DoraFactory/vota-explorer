@@ -109,6 +109,7 @@
     "error": "Account does not exists on chain"
   },
   "block": {
+    "unavailable": "This block is currently unavailable.",
     "estimated_time": "Estimated Time",
     "countdown_for_block": "Countdown For Block",
     "countdown_for_block_input": "Input A New Target Block Number",

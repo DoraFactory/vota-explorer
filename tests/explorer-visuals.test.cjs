@@ -42,3 +42,15 @@ test('ML-DSA-65 and Ed25519 proposers match the block consensus address', () => 
   }
   assert.equal(consensusPubkeyToHexAddress({ '@type': 'unknown', key: 'YWJj' }), '');
 });
+
+const { durationLabel } = loadSource('components/explorer/duration.ts');
+
+test('network periods use localized whole units and keep the exact time', () => {
+  assert.equal(durationLabel('1814400s', 'cn'), '21天');
+  assert.equal(durationLabel('86400s', 'en'), '1 day');
+  assert.equal(durationLabel('90000s', 'en'), '25 hours');
+  assert.equal(durationLabel('40s', 'cn'), '40秒');
+  assert.equal(durationLabel('0s', 'en'), '0 seconds');
+  assert.equal(durationLabel('1.125s', 'en'), '1.125s');
+  assert.equal(durationLabel(undefined, 'cn'), '—');
+});

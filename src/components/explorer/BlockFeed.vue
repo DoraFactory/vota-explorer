@@ -34,19 +34,27 @@ function age(time: string) {
   </div>
 </template>
 <style scoped>
-.v-feed { font-variant-numeric:tabular-nums; overflow:hidden; border-radius:0 0 18px 18px; }
+.v-feed { font-variant-numeric:tabular-nums; overflow:hidden; border-radius:0 0 20px 20px; }
 .v-feed-row { display:grid; grid-template-columns:30% 1fr 12% 21%; align-items:center; gap:4px; padding:0 24px; min-height:59px; border-top:1px solid var(--line); }
 .v-feed-row>:last-child { text-align:right; color:var(--text-secondary); font-size:13px; }
 .v-feed-row>:nth-child(3) { text-align:center; }
-.v-feed-row strong { display:flex; align-items:center; gap:11px; color:var(--accent); font-weight:500; }
-.v-feed-row svg { width:18px; color:var(--muted); }
+.v-feed-row strong { display:flex; align-items:center; gap:11px; color:var(--accent); font-weight:670; }
+.v-feed-row svg { width:19px; color:var(--accent); transition:transform .23s var(--ease); }
+a.v-feed-row { font-weight:540; }
 a:hover { background:var(--bg-active); }
-.v-columns, .v-columns>:last-child { font-size:12px; color:var(--muted); font-weight:500; }
+a:hover svg { transform:translateY(-2px); }
+a:focus-visible { outline-offset:-3px; }
+.v-columns:first-child { border-top:0; }
+.v-columns, .v-columns>:last-child { font-size:13px; color:var(--text-secondary); font-weight:590; }
 .v-columns { min-height:42px; background:var(--bg-active); }
 @media(max-width:760px) {
-  .v-feed-row { padding:0 16px; grid-template-columns:27% 1fr 14% 15%; font-size:12px; }
+  .v-feed-row { padding:0 16px; grid-template-columns:minmax(5rem,27%) minmax(0,1fr) 13% 14%; font-size:13px; }
   .v-feed-row svg { display:none; }
-  .v-columns { font-size:11px; }
+  .v-columns { font-size:12px; }
   .v-feed-row>:last-child { font-size:12px; }
+}
+@media(max-width:374px) {
+  .v-feed-row { padding-inline:12px; font-size:12px; grid-template-columns:74px minmax(0,1fr) 16% 14%; }
+  .v-columns { font-size:11px; }
 }
 </style>
