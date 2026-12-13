@@ -30,6 +30,8 @@ export const useIndexModule = defineStore("module-index", {
       days: 14,
       tickerIndex: 0,
       coinInfo: {
+        id: "",
+        last_updated: "",
         name: "",
         symbol: "",
         description: {

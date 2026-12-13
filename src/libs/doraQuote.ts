@@ -44,3 +44,31 @@ export async function fetchDoraQuote() {
     pending = undefined;
   }
 }
+
+type CoinInfo = {
+  id: string;
+  last_updated: string;
+  market_data?: {
+    current_price?: { usd?: number };
+    price_change_percentage_24h?: number;
+  };
+};
+
+// Mainnet also loads market details for its chart. Use the aggregate, never a pair's base price.
+export function newestQuote(cached: DoraQuote | undefined, info: CoinInfo, now: number) {
+  const valid = currentQuote(cached, now);
+  const market = info.market_data;
+  const usd = market?.current_price?.usd;
+  if (info.id !== 'dora-factory-2' || usd == null) return valid;
+  const change = market?.price_change_percentage_24h;
+  const details = currentQuote(
+    {
+      source: 'CoinGecko',
+      asOf: Math.floor(Date.parse(info.last_updated) / 1000),
+      usd,
+      change: Number.isFinite(change) ? change! : null,
+    },
+    now
+  );
+  return details && (!valid || details.asOf > valid.asOf) ? details : valid;
+}

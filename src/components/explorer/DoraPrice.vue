@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { currentQuote, fetchDoraQuote, type DoraQuote } from '@/libs/doraQuote';
+import { newestQuote, fetchDoraQuote, type DoraQuote } from '@/libs/doraQuote';
 import Glyph from './Glyph.vue';
+import { useIndexModule } from '@/modules/[chain]/indexStore';
 
+const market = useIndexModule();
 const value = ref<DoraQuote>();
 const loading = ref(true);
 const now = ref(Date.now());
-const quote = computed(() => currentQuote(value.value, now.value));
+const quote = computed(() => newestQuote(value.value, market.coinInfo, now.value));
 const delayed = computed(() => quote.value && now.value - quote.value.asOf * 1000 >= 600000);
 const clock = computed(() => new Date((quote.value?.asOf || 0) * 1000));
 const change = computed(() => quote.value?.change);

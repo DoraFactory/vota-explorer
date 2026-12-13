@@ -97,3 +97,30 @@ test('older fallback cannot replace newer cached data and expired data is discar
   time += 3600000;
   assert.equal((await get()).status, 503);
 });
+
+test('dashboard prefers the newest valid DORA observation regardless of response order', () => {
+  const { buildSync } = require('esbuild');
+  const mod = { exports: {} };
+  const source = buildSync({
+    entryPoints: ['src/libs/doraQuote.ts'],
+    bundle: true,
+    format: 'cjs',
+    write: false,
+  }).outputFiles[0].text;
+  new Function('module', 'exports', source)(mod, mod.exports);
+  const { newestQuote } = mod.exports;
+  const at = now();
+  const cached = { source: 'DefiLlama', usd: 0.0025, asOf: at - 1200, change: null };
+  const data = {
+    id: 'dora-factory-2',
+    last_updated: new Date(at * 1000).toISOString(),
+    market_data: { current_price: { usd: 0.0017 }, price_change_percentage_24h: -3 },
+  };
+  assert.equal(newestQuote(cached, data, at * 1000).usd, 0.0017);
+  assert.equal(newestQuote(undefined, data, at * 1000).change, -3);
+  assert.equal(newestQuote(cached, { ...data, id: 'cosmos' }, at * 1000), cached);
+  assert.equal(newestQuote(cached, { ...data, last_updated: 'bad' }, at * 1000), cached);
+  assert.equal(newestQuote(cached, data, (at + 3601) * 1000), undefined);
+  const latest = { ...cached, asOf: at + 10 };
+  assert.equal(newestQuote(latest, data, (at + 10) * 1000), latest);
+});
