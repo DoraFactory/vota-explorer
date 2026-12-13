@@ -1,5 +1,7 @@
 # Vota Explorer · 界面审阅
 
+[测试网 dev · 点击验收与 IBC 限制](dev-cb7a830/README.md)
+
 [质押更新 · 查看共识密钥标签和验证记录](validator-keys/README.md)
 
 [手机图册](mobile.md) · [桌面图册](desktop.md) · [交互动图](tabs.gif)
