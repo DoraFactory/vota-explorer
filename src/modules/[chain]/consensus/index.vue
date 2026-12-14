@@ -1,328 +1,221 @@
-<script lang="ts" setup>
-import fetch from 'cross-fetch';
-import { onMounted, ref, computed, onUnmounted } from 'vue';
-import { useBlockchain, useFormatter, useStakingStore } from '@/stores';
+<script setup lang="ts">
+import { computed, ref, shallowRef, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useBlockchain, useStakingStore } from '@/stores';
 import { consensusPubkeyToHexAddress } from '@/libs';
+import { readConsensus } from '@/libs/consensus';
+import Glyph from '@/components/explorer/Glyph.vue';
 
-const format = useFormatter();
-const chainStore = useBlockchain();
-const stakingStore = useStakingStore();
-const rpcList = ref(
-  chainStore.current?.endpoints?.rpc || [{ address: '', provider: '' }]
-);
-let rpc = ref('');
-const validators = ref(stakingStore.validators);
-
-let httpstatus = ref(200);
-let httpStatusText = ref('');
-let roundState = ref({} as any);
-let rate = ref('');
-let height = ref('');
-let round = ref('');
-let step = ref('');
-let timer = null as any;
-let updatetime = ref(new Date());
-let positions = ref([]);
-let validatorsData = ref([] as any);
-onMounted(async () => {
-  // stakingStore.init();
-  validatorsData.value = await stakingStore.fetchAcitveValdiators();
-  rpc.value = rpcList.value[0].address + '/consensus_state';
-  await fetchPosition();
-  update();
-  clearTime()
-  timer = setInterval(() => {
-    update();
-  }, 6000);
-});
-onUnmounted(() => {
-  clearTime();
-});
-
-function clearTime() {
-  clearInterval(timer);
-  timer = null;
+const chain = useBlockchain();
+const staking = useStakingStore();
+const { t } = useI18n();
+const endpoints = computed(() => chain.current?.endpoints?.rpc ?? []);
+const selected = ref('');
+const endpoint = computed(() => endpoints.value.find(item => item.address === selected.value)?.address || endpoints.value[0]?.address);
+const info = shallowRef<ReturnType<typeof readConsensus>>();
+const updated = ref('');
+const failed = ref(false);
+const busy = ref(false);
+const refresh = ref(0);
+const names = computed(() => new Map(staking.validators.map(v =>
+  [consensusPubkeyToHexAddress(v.consensus_pubkey).toUpperCase(), v.description.moniker]
+)));
+function name(address?: string) {
+  return address ? names.value.get(address) || address.slice(0, 8) + '…' + address.slice(-4) : '—';
 }
-const newTime = computed(() => {
-  return format.toDay(updatetime.value, 'time');
-});
+const labels = ['consensus.prevote', 'consensus.precommit'];
+const percent = (n: number) => n > 0 && n < 0.01 ? '<0.01%' : n.toLocaleString(undefined, {maximumFractionDigits:2}) + '%';
 
-const vals = computed(() => {
-  return validatorsData.value.map((x: any) => {
-    const x2 = x;
-    // @ts-ignore
-    x2.hex = consensusPubkeyToHexAddress(x.consensus_pubkey);
-    return x2;
-  });
-});
+watch(() => chain.chainName, () => {
+  selected.value = '';
+  if (!staking.validators.length) staking.fetchAcitveValdiators().catch(() => {});
+}, { immediate:true });
 
-function showName(i: number, text: string) {
-  if (text === 'nil-Vote') {
-    // @ts-ignore
-    if (positions.value?.[i]?.address) {
-      const val = vals.value.find(
-        // @ts-ignore
-        (x) => x.hex === positions.value?.[i]?.address
-      );
-      return val?.description?.moniker || i;
-    }
-    return i;
+watch([endpoint, () => chain.chainName, refresh], ([url, network], previous, cleanup) => {
+  if (previous?.[0] !== url || previous?.[1] !== network) {
+    info.value = undefined;
+    failed.value = false;
   }
-  const txt = text.substring(text.indexOf(':') + 1, text.indexOf(' '));
-  const sig = text.split(' ');
-  // @ts-ignore
-  const val = validators.value.find((x) => x?.hex?.startsWith(txt));
-  return `${val?.description?.moniker || txt} - ${sig[2]}`;
-}
-function color(i: number, txt: string) {
-  if (i === roundState.value?.proposer?.index) {
-    return txt === 'nil-Vote' ? 'warning' : 'primary';
+  if (!url) { failed.value = true; busy.value = false; return; }
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout>;
+  let request: AbortController;
+  cleanup(() => { stopped = true; clearTimeout(timer); request?.abort(); });
+  async function load(path: string) {
+    const response = await fetch(String(url).replace(/\/$/, '') + '/' + path, { signal:request.signal, cache:'no-store' });
+    if (!response.ok) throw Error('RPC unavailable');
+    return readConsensus((await response.json()).result.round_state);
   }
-  return txt === 'nil-Vote' ? 'gray-700' : 'success';
-}
-async function onChange () {
-  httpstatus.value = 200;
-  httpStatusText.value = '';
-  roundState.value = {};
-  clearTime();
-  await fetchPosition();
-  update();
-  timer = setInterval(() => {
-    update();
-  }, 6000);
-}
-
-async function fetchPosition() {
-  let dumpurl = rpc.value.replace('consensus_state', 'dump_consensus_state');
-  try {
-    const response = await fetch(dumpurl);
-    if (!response.ok) {
-      throw new Error(`HTTP error: ${response.status}`);
-    }
-
-    httpstatus.value = response.status;
-    httpStatusText.value = response.statusText;
-
-    const data = await response.json();
-    positions.value = data.result.round_state.validators.validators;
-  } catch (error) {
-    // @ts-ignore
-    httpstatus.value = error?.status || 500;
-    // @ts-ignore
-    httpStatusText.value = error?.message || 'Error';
-  }
-}
-
-async function update() {
-  rate.value = '0%';
-  updatetime.value = new Date();
-  if (httpstatus.value === 200) {
-    fetch(rpc.value)
-      .then((data) => {
-        httpstatus.value = data.status;
-        httpStatusText.value = data.statusText;
-        return data.json();
-      })
-      .then((res) => {
-        roundState.value = res.result.round_state;
-        const raw = roundState?.value?.['height/round/step']?.split('/');
-        // eslint-disable-next-line prefer-destructuring
-        height.value = raw[0];
-        // eslint-disable-next-line prefer-destructuring
-        round.value = raw[1];
-        // eslint-disable-next-line prefer-destructuring
-        step.value = raw[2];
-
-        // find the highest onboard rate
-        roundState.value?.height_vote_set?.forEach((element: any) => {
-          const rates = Number(
-            element.prevotes_bit_array.substring(
-              element.prevotes_bit_array.length - 4
-            )
-          );
-          if (rates > 0) {
-            rate.value = `${(rates * 100).toFixed()}%`;
-          }
-        });
-      })
-      .catch((err) => {
-        httpstatus.value = 500;
-        httpStatusText.value = err;
+  async function poll() {
+    busy.value = true;
+    request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 9000);
+    try {
+      // Read the validator order and vote bits atomically. Some public nodes
+      // restrict the detailed endpoint, so still offer the aggregate view.
+      const next = await load('dump_consensus_state').catch(error => {
+        if (stopped || request.signal.aborted) throw error;
+        return load('consensus_state');
       });
+      if (stopped) return;
+      info.value = next;
+      updated.value = new Date().toLocaleTimeString();
+      failed.value = false;
+    } catch {
+      if (!stopped) failed.value = true;
+    } finally {
+      clearTimeout(timeout);
+      if (!stopped) {
+        busy.value = false;
+        timer = setTimeout(poll, 6000);
+      }
+    }
   }
-}
+  poll();
+}, { immediate:true });
 </script>
 
 <template>
-  <div>
-    <!--  -->
-    <div class="bg-base-100 px-4 pt-3 pb-4 rounded shadow">
-      <div class="form-control">
-        <label class="input-group input-group-md w-full flex">
-          <!-- <input
-            type="text"
-            placeholder="Button on both side"
-            class="input input-bordered input-md w-full"
-            v-model="rpc"
-          /> -->
-          <select v-model="rpc" class="select select-bordered w-full flex-1">
-            <option v-for="(item, index) in rpcList" :key="index">
-              {{ item?.address }}/consensus_state
-            </option>
-          </select>
-          <button class="btn btn-primary" @click="onChange">{{ $t('consensus.monitor') }}</button>
-        </label>
-      </div>
-      <div v-if="httpstatus !== 200" class="text-error mt-1">
-        {{ httpstatus }}: {{ httpStatusText }}
-      </div>
+  <div class="consensus">
+    <div v-if="failed || !info" class="v-card notice" role="status">
+      {{ t(failed ? (info ? 'consensus.stale' : 'consensus.failed') : 'consensus.loading') }}
+      <button v-if="failed" class="btn btn-sm" :disabled="busy" @click="refresh++">{{ t('consensus.refresh') }}</button>
     </div>
-    <!-- cards -->
-    <div class="mt-4" v-if="roundState['height/round/step']">
-      <div class="grid grid-cols-1 md:!grid-cols-4 auto-cols-auto gap-4 pb-4">
-        <div
-          class="bg-base-100 px-4 py-3 rounded shadow flex justify-between items-center"
-        >
-          <div class="text-sm mb-1 flex flex-col truncate">
-            <h4 class="text-lg font-semibold text-main">{{ rate }}</h4>
-            <span class="text-md">{{ $t('consensus.onboard_rate') }}</span>
+    <template v-if="info">
+      <section class="v-card overview">
+        <header>
+          <div>
+            <span class="caption"><Glyph name="cube" />{{ t('consensus.height') }}</span>
+            <h2>{{ BigInt(info.height).toLocaleString() }}</h2>
           </div>
-          <div class="avatar placeholder">
-            <div
-              class="bg-rose-100 text-neutral-content rounded-full w-12 h-12"
-            >
-              <span class="text-2xl text-error font-semibold">{{ $t('consensus.o') }}</span>
-            </div>
+          <div class="timestamp">
+            <span :class="{fresh:!failed}">{{ t('consensus.live') }} {{ updated }}</span>
+            <button :disabled="busy" :aria-label="t('consensus.refresh')" @click="refresh++"><Glyph name="refresh" :class="{spin:busy}"/></button>
           </div>
+        </header>
+        <dl>
+          <div><dt>{{ t('consensus.stage') }}</dt><dd class="stage">{{ t('consensus.steps').split(',')[info.step-1] }}</dd></div>
+          <div><dt>{{ t('consensus.round') }}</dt><dd>{{ info.round }}</dd></div>
+          <div><dt>{{ t('consensus.proposer') }}</dt><dd :title="info.proposer">{{ name(info.proposer) }}</dd></div>
+        </dl>
+      </section>
+      <section class="v-card votes">
+        <h3>{{ t('consensus.votes') }}</h3>
+        <div v-for="(vote,i) in info.votes" :key="i" class="meter">
+          <div><b>{{ t(labels[i]) }}</b><strong>{{ percent(vote.percent) }}</strong></div>
+          <div class="track"><i :style="{width:vote.percent+'%'}"></i></div>
+          <small>{{ !vote.count && info.step <= 2 ? t('consensus.before') : t('consensus.participants',{count:vote.count,total:info.size}) }}</small>
         </div>
-        <!-- Height -->
-        <div
-          class="bg-base-100 px-4 py-3 rounded shadow flex justify-between items-center"
-        >
-          <div class="text-sm mb-1 flex flex-col truncate">
-            <h4 class="text-lg font-semibold text-main">{{ height }}</h4>
-            <span class="text-md">{{ $t('account.height') }}</span>
-          </div>
-          <div class="avatar placeholder">
-            <div
-              class="bg-green-100 text-neutral-content rounded-full w-12 h-12"
-            >
-              <span class="text-2xl text-success font-semibold">{{ $t('consensus.h') }}</span>
-            </div>
-          </div>
-        </div>
-        <!-- Round -->
-        <div
-          class="bg-base-100 px-4 py-3 rounded shadow flex justify-between items-center"
-        >
-          <div class="text-sm mb-1 flex flex-col truncate">
-            <h4 class="text-lg font-semibold text-main">{{ round }}</h4>
-            <span class="text-md">{{ $t('consensus.round') }}</span>
-          </div>
-          <div class="avatar placeholder">
-            <div
-              class="bg-violet-100 text-neutral-content rounded-full w-12 h-12"
-            >
-              <span class="text-2xl text-primary font-semibold">{{ $t('consensus.r') }}</span>
-            </div>
-          </div>
-        </div>
-        <!-- Step -->
-        <div
-          class="bg-base-100 px-4 py-3 rounded shadow flex justify-between items-center"
-        >
-          <div class="text-sm mb-1 flex flex-col truncate">
-            <h4 class="text-lg font-semibold text-main">{{ step }}</h4>
-            <span class="text-md">{{ $t('consensus.step') }}</span>
-          </div>
-          <div class="avatar placeholder">
-            <div
-              class="bg-blue-100 text-neutral-content rounded-full w-12 h-12"
-            >
-              <span class="text-2xl text-info font-semibold">{{ $t('consensus.s') }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <!-- update -->
-    <div
-      class="bg-base-100 p-4 rounded shadow"
-      v-if="roundState['height/round/step']"
-    >
-      <div class="flex flex-1 flex-col truncate">
-        <h2 class="text-sm card-title text-error mb-6">
-          {{ $t('consensus.updated_at') }} {{ newTime || '' }}
-        </h2>
-        <div v-for="item in roundState.height_vote_set" :key="item.round">
-          <div class="text-xs mb-1">{{ $t('consensus.round') }}: {{ item.round }}</div>
-          <div class="text-xs break-words">{{ item.prevotes_bit_array }}</div>
-
-          <div class="flex flex-wrap py-6">
-            <div
-              class="inline-flex items-center justify-center w-fit rounded-3xl h-5 text-sm px-2 text-slate-200 leading-5"
-              v-for="(pre, i) in item.prevotes"
-              :key="i"
-              size="sm"
-              style="margin: 2px"
-              :class="[`bg-${color(i, pre)}`]"
-            >
-              <span>{{ showName(i, pre) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="divider"></div>
-      <!--  -->
-      <div class="flex flex-col md:!flex-row">
-        <div class="flex mr-1 mb-1">
-          <div class="px-4 w-[34px] h-6 rounded-lg bg-primary"></div>
-          <span class="mx-1">{{ $t('consensus.proposer_sign') }}</span>
-        </div>
-        <div class="flex mr-1 mb-1">
-          <div class="px-4 w-[34px] h-6 rounded-lg bg-warning"></div>
-          <span class="mx-1">{{ $t('consensus.proposer_not_sign') }}</span>
-        </div>
-
-        <div class="flex mr-1 mb-1">
-          <div class="px-4 w-[34px] h-6 rounded-lg bg-success"></div>
-          <span class="mx-1">{{ $t('consensus.sign') }}</span>
-        </div>
-
-        <div class="flex mr-1 mb-1">
-          <div class="px-4 w-[34px] h-6 rounded-lg bg-gray-700"></div>
-          <span class="mx-1">{{ $t('consensus.not_sign') }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- alert-info -->
-    <div
-      class="v-card mt-4"
-    >
-      <div
-        class="px-5 pt-5 text-primary"
-      >
-        <h2 class="text-base font-semibold">{{ $t('consensus.tips') }}</h2>
-      </div>
-      <div class="px-5 py-4 text-secondary">
-        <ul style="list-style-type: disc" class="pl-5 space-y-2">
-          <li>
-            {{ $t('consensus.tips_description_1') }}
-          </li>
-          <li>
-            {{ $t('consensus.tips_description_2') }}
-          </li>
-        </ul>
-      </div>
-    </div>
+        <p>{{ t('consensus.note') }}</p>
+      </section>
+      <section class="v-card members">
+        <header><h3>{{ t('consensus.members') }} <small>{{ info.size }}</small></h3><p v-if="info.rows.length">{{ t('consensus.hint') }}</p></header>
+        <table v-if="info.rows.length">
+          <thead><tr><th>{{ t('consensus.validator') }}</th><th>{{ t('consensus.power') }}</th><th v-for="label in labels" :key="label">{{ t(label) }}</th></tr></thead>
+          <tbody>
+            <tr v-for="row in info.rows" :key="row.address">
+              <th scope="row" :title="row.address">
+                {{ name(row.address) }}
+                <span v-if="row.address===info.proposer" class="proposer">{{ t('consensus.proposer') }}</span>
+                <small class="mobile-share">{{ t('consensus.power') }} · {{ percent(row.share) }}</small>
+              </th>
+              <td><div class="weight"><span><i :style="{width:row.share+'%'}"></i></span>{{ percent(row.share) }}</div></td>
+              <td v-for="(received,i) in row.received" :key="i">
+                <span class="flag" :class="{received}"><Glyph v-if="received" name="check"/>{{ t(received?'consensus.received': info.step===8?'consensus.none':'consensus.waiting') }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else>{{ t('consensus.limited') }}</p>
+      </section>
+    </template>
+    <details class="v-card source">
+      <summary>{{ t('consensus.source') }}</summary>
+      <label>{{ t('consensus.rpc') }}
+        <select :value="endpoint" @change="selected=($event.target as HTMLSelectElement).value">
+          <option v-for="rpc in endpoints" :key="rpc.address" :value="rpc.address">{{ rpc.address }}</option>
+        </select>
+      </label>
+      <div v-for="(vote,i) in info?.votes" :key="i">{{ t(labels[i]) }} · {{ vote.received }} / {{ vote.total }}</div>
+    </details>
   </div>
 </template>
-
-<route>
-  {
-    meta: {
-      i18n: 'consensus',
-    }
-  }
-</route>
+<route>{ meta: { i18n: 'consensus' } }</route>
+<style scoped>
+.consensus { display:grid; grid-template-columns:1fr 1.12fr; gap:18px; font-variant-numeric:tabular-nums; --pad:clamp(20px,2.1vw,30px); }
+.consensus>.v-card { min-width:0; padding:var(--pad); }
+.overview { display:flex; flex-direction:column; justify-content:space-between; gap:28px; background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 72%),var(--surface); }
+header,.timestamp,.caption,.meter>div { display:flex; align-items:center; gap:9px; }
+header,.meter>div { justify-content:space-between; flex-wrap:wrap; }
+header { align-items:flex-start; }
+.caption,dt,.timestamp,small,p,thead { font-size:14px; color:var(--text-secondary); font-weight:510; line-height:1.55; }
+.caption svg,.stage,.proposer { color:var(--accent); }
+h2 { font-size:clamp(36px,3.8vw,54px); line-height:1.15; font-weight:755; letter-spacing:-.045em; margin-top:7px; }
+h3 { font-size:21px; font-weight:695; line-height:1.3; letter-spacing:-.025em; }
+.timestamp { font-size:13px; }
+.fresh:before,.flag:not(.received):before { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:7px; background:var(--green); vertical-align:2px; }
+.timestamp button { background:var(--raised); border:1px solid var(--stroke); border-radius:12px; padding:10px; }
+.timestamp button:hover { color:var(--accent); }
+.timestamp svg { width:17px; height:17px; }
+@media(prefers-reduced-motion:no-preference){.spin { animation:rotate 1s linear infinite; }}
+@keyframes rotate { to { transform:rotate(360deg); } }
+dl { display:grid; grid-template-columns:1.4fr .7fr 1.15fr; padding-top:21px; border-top:1px solid var(--stroke); gap:15px; }
+dd { font-size:17px; font-weight:655; margin:5px 0 0; overflow-wrap:anywhere; letter-spacing:-.015em; }
+.votes { display:grid; grid-template-columns:1fr 1fr; gap:19px 28px; }
+.votes h3,.votes p,.members,.source,.notice { grid-column:1/-1; }
+.meter b { font-size:15px; font-weight:610; }
+.meter strong { font-size:23px; letter-spacing:-.03em; }
+.track { background:var(--stroke); height:8px; border-radius:8px; margin:10px 0; overflow:hidden; }
+.track i { display:block; height:100%; background:var(--accent); border-radius:inherit; }
+.meter:nth-child(3) i { background:var(--green); }
+p,small { font-size:13px; }
+.votes p { padding-top:15px; border-top:1px solid var(--stroke); }
+.members header { align-items:center; margin-bottom:19px; }
+.members h3 small,.proposer { background:var(--raised); padding:4px 8px; margin-left:6px; border-radius:8px; vertical-align:middle; }
+table { width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; font-size:15px; }
+th,td { text-align:center; font-weight:550; padding:13px 10px; overflow-wrap:anywhere; }
+th:first-child { width:36%; text-align:left; padding-left:16px; }
+thead th { background:var(--raised); font-size:13px; }
+thead th:first-child { border-radius:12px 0 0 12px; }
+thead th:last-child { border-radius:0 12px 12px 0; }
+tbody tr+tr>* { border-top:1px solid var(--line); }
+tbody tr:hover { background:var(--bg-active); }
+tbody th { font-weight:635; }
+.mobile-share { display:none; }
+.weight { display:flex; align-items:center; justify-content:space-between; margin:auto; width:min(100%,150px); gap:8px; }
+.weight span { height:6px; flex:1; background:var(--stroke); border-radius:6px; }
+.weight i { display:block; min-width:1px; background:var(--accent); height:100%; border-radius:inherit; }
+.proposer { display:inline-block; font-size:12px; background:var(--soft); }
+.flag { display:inline-flex; align-items:center; color:var(--text-secondary); font-size:14px; }
+.flag:not(.received):before { background:var(--muted); opacity:.65; }
+.received { color:var(--green); gap:5px; }
+.flag svg { width:16px; height:16px; }
+.source summary { cursor:pointer; font-weight:625; }
+.source label { display:grid; gap:6px; margin:14px 0; }
+.source select { width:100%; min-width:0; padding:11px; background:var(--raised); border-radius:10px; }
+.source div { font-size:14px; color:var(--text-secondary); }
+@media(max-width:1000px){
+  .consensus { grid-template-columns:minmax(0,1fr); gap:14px; }
+}
+@media(max-width:600px){
+  .consensus { --pad:16px; }
+  .overview { gap:16px; }
+  .overview header { position:relative; }
+  .timestamp { font-size:12px; }
+  .timestamp button { position:absolute; right:0; top:0; }
+  dl { gap:9px; padding-top:16px; grid-template-columns:1.25fr .6fr 1.1fr; }
+  dt,.meter small { font-size:12px; }
+  dd,.meter b { font-size:14px; }
+  .votes { gap:16px; }
+  .meter>div:first-child { display:grid; gap:1px; }
+  h3 { font-size:19px; }
+  .members header { margin-bottom:12px; }
+  th:first-child { width:46%; padding-left:3px; }
+  tr>:nth-child(2) { display:none; }
+  .mobile-share { display:block; font-size:11px; margin-top:3px; }
+  th,td { font-size:13px; padding:13px 2px; }
+  thead th,.flag { font-size:12px; }
+  .flag:not(.received):before,.flag svg { display:none; }
+  .proposer { display:block; width:fit-content; margin:4px 0 0; font-size:11px; padding:2px 6px; }
+}
+</style>
