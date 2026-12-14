@@ -277,6 +277,10 @@
       "query_contract": "Query Kontrak"
     },
     "gov": {
+      "proposal": "Proposal",
+      "details": "Detail proposal",
+      "bondedRatio": "Suara / total terikat saat ini",
+      "deadline": "Batas setoran",
       "voting": "Voting",
       "passed": "Disetujui",
       "rejected": "Ditolak",

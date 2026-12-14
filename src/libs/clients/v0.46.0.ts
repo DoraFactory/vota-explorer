@@ -54,7 +54,16 @@ export const requests: Partial<RequestRegistry> = {
   },
   gov_proposals_tally: {
     url: '/cosmos/gov/v1/proposals/{proposal_id}/tally',
-    adapter,
+    adapter: (source: any): { tally: Tally } => {
+      const t = source.tally;
+      if (!t || t.yes_count == null) return source;
+      return { tally: {
+        yes: t.yes_count,
+        no: t.no_count,
+        no_with_veto: t.no_with_veto_count,
+        abstain: t.abstain_count,
+      } };
+    },
   },
   gov_proposals_votes: {
     url: '/cosmos/gov/v1/proposals/{proposal_id}/votes',

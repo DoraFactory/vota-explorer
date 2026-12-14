@@ -277,6 +277,10 @@
     "query_contract": "Query Contract"
   },
   "gov": {
+    "proposal": "Proposal",
+    "details": "Proposal details",
+    "bondedRatio": "Votes / current bonded supply",
+    "deadline": "Deposit deadline",
     "voting": "Voting",
     "deposit": "Deposit",
     "passed": "Passed",
@@ -285,10 +289,10 @@
     "btn_vote": "Vote",
     "btn_deposit": "Deposit",
     "timeline": "Timeline",
-    "submit_at": "Submited at",
+    "submit_at": "Submitted",
     "deposited_at": "Deposited at",
-    "vote_start_from": "Voting start from",
-    "vote_end": "Voting end",
+    "vote_start_from": "Voting starts",
+    "vote_end": "Voting ends",
     "current_status": "Current Status",
     "proposal_statuses": {
       "PROPOSAL_STATUS_DEPOSIT_PERIOD": "Deposit period",

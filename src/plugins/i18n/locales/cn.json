@@ -278,6 +278,10 @@
     "query_contract": "查询合约"
   },
   "gov": {
+    "proposal": "提案",
+    "details": "提案详情",
+    "bondedRatio": "投票权重 / 当前质押总量",
+    "deadline": "存款截止",
     "voting": "投票中",
     "deposit": "存款期",
     "passed": "已通过",

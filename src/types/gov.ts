@@ -30,6 +30,7 @@ export interface GovProposal {
     title?: string;
     description?: string;
     plan?: {
+      name?: string;
       height?: string | number;
       time?: string | number;
     };
