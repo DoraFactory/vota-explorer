@@ -91,7 +91,9 @@ const bondedRatio = computed(() => {
   if (!shares.value || !(bonded > 0)) return;
   const { yes, no, no_with_veto, abstain } = proposal.value.final_tally_result;
   const total = [yes, no, no_with_veto, abstain].reduce((n, v) => n + Number(v), 0);
-  return format.percent(total / bonded);
+  const percent = (total / bonded) * 100;
+  if (!Number.isFinite(percent)) return;
+  return percent < 0.01 ? '<0.01%' : percent.toFixed(2) + '%';
 });
 
 function showValidatorName(voter: string) {
