@@ -144,7 +144,7 @@ async function suggest() {
     <p v-else-if="!error" role="status">…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <RouterLink class="v-link" to="/wallet/accounts"
-      >{{ $t('explorer.accounts') }} <Glyph name="arrow"
+      >{{ $t('explorer.accountDetails') }} <Glyph name="arrow"
     /></RouterLink>
   </section>
 </template>

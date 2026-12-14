@@ -74,11 +74,9 @@ function openWallet() {
       <button type="button" @click="openAction('send')"><Glyph name="arrow" />{{ $t('account.btn_send') }}</button>
       <button type="button" @click="openAction('delegate')"><Glyph name="layers" />{{ $t('account.btn_delegate') }}</button>
     </div>
-    <RouterLink v-if="chainStore.chainName" :to="'/' + chainStore.chainName + '/account/' + walletStore.currentAddress">
+    <RouterLink to="/wallet/accounts">
       {{ $t('explorer.accountDetails') }}<Glyph name="right" />
     </RouterLink>
-    <RouterLink to="/wallet/accounts">{{ $t('explorer.manageAddresses') }}</RouterLink>
-    <RouterLink to="/wallet/portfolio">{{ $t('explorer.portfolio') }}</RouterLink>
     <button class="text-error wallet-disconnect" @click="walletStore.disconnect()">{{ $t('explorer.disconnect') }}</button>
   </Popover>
   <Teleport to="body">

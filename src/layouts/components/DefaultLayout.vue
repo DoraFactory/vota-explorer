@@ -44,8 +44,6 @@ const small = useMediaQuery('(max-width: 760px)');
           <Popover class="v-more" :class="{ current: more.some(selected) }" :label="$t('explorer.more')">
             <template #trigger>{{ $t('explorer.more') }}<Glyph name="down" /></template>
             <RouterLink v-for="item in more" :key="item.title" :to="item.to">{{ $t(item.title) }}</RouterLink>
-            <RouterLink to="/wallet/accounts">{{ $t('explorer.accounts') }}</RouterLink>
-            <RouterLink to="/wallet/portfolio">{{ $t('explorer.portfolio') }}</RouterLink>
           </Popover>
         </nav>
         <div class="v-tools">
@@ -59,8 +57,6 @@ const small = useMediaQuery('(max-width: 760px)');
             <RouterLink v-for="item in [...main, ...more]" :class="{ current: selected(item) }" :key="item.title" :to="item.to">
               <span class="inline-flex items-center gap-2"><img v-if="item.title === 'module.pqcauth'" class="v-signer-mark" src="../../assets/signer.png" alt="" width="20" height="20" />{{ $t(item.title) }}</span><Glyph name="right" />
             </RouterLink>
-            <RouterLink to="/wallet/accounts">{{ $t('explorer.accounts') }}</RouterLink>
-            <RouterLink to="/wallet/portfolio">{{ $t('explorer.portfolio') }}</RouterLink>
           </Popover>
         </div>
       </div>

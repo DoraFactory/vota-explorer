@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/modules/[chain]/pqcauth/index.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-const code = ts.transpileModule(source + '\nexports.page={waitingWindow,unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const code = ts.transpileModule(source + '\nexports.page={status,loading,refresh,waitingWindow,unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
   let unmount,watchSnapshot,timer;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
   const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(source,cb){if(typeof source!=='function')watchSnapshot=cb;},document:{hidden:false},setTimeout(fn){timer=fn;},clearTimeout(){timer=null;},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
@@ -191,4 +191,32 @@ test('connect feedback follows the real approval stage and distinguishes cancell
     await f.page.connect();
     assert.match(f.page.connectionMessage.value,expected);
   }
+});
+
+test('protection badge follows the current snapshot even when the previous wallet replies late', async () => {
+  const { page, context, wallet } = fixture();
+  let release;
+  context.window = {};
+  context.assertSelectedKeplrAccount = async () => {};
+  const old = new Promise(resolve => { release = resolve; });
+  const state = enabled => ({ params: {}, policy: { policy: { self_enforced: enabled } } });
+  context.getPqc = async () => ({
+    pending: () => null, unresolved: () => [],
+    refresh: owner => owner === 'owner' ? old : state(false),
+  });
+  const initial = page.refresh();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.status.value, 'loading');
+  wallet.currentAddress = 'another';
+  await page.refresh();
+  assert.equal(page.status.value, 'off');
+  release(state(true));
+  await initial;
+  assert.equal(page.status.value, 'off');
+  page.snapshot.value = state(true);
+  assert.equal(page.status.value, 'active');
+  page.snapshot.value = recovery();
+  assert.equal(page.status.value, 'pending');
+  page.snapshot.value = null;
+  assert.equal(page.status.value, 'unknown');
 });

@@ -15,6 +15,7 @@ const router = createRouter({
   },
   routes: [
     ...setupLayouts(routes),
+    { path: '/wallet/portfolio', redirect: '/wallet/accounts' },
     {
       path: '',
       redirect: import.meta.env.MODE == 'dev' ? '/doravotatestnet':'/doravota'

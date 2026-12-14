@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useBlockchain, useWalletStore } from '@/stores';
+import { useBlockchain, useWalletStore, useTxDialog } from '@/stores';
 import { displayCoin } from '@/libs/coinDisplay';
 import {
   accounts,
@@ -18,10 +18,10 @@ import {
   type Watchlist,
 } from '@/modules/wallet/utils';
 import Glyph from './Glyph.vue';
-import SegmentedControl from './SegmentedControl.vue';
+import AccountActivity from '@/modules/[chain]/account/[address].vue';
 import WalletPrice from './WalletPrice.vue';
 
-defineProps<{ portfolio?: boolean }>();
+const dialog = useTxDialog();
 const chain = useBlockchain();
 const wallet = useWalletStore();
 const asset = computed(() => chain.current?.assets[0]);
@@ -33,6 +33,7 @@ const form = ref(false);
 const input = ref('');
 const issue = ref('');
 const revision = ref(0);
+const activity = ref<InstanceType<typeof AccountActivity>>();
 const data = ref<Record<string, Holdings>>({});
 const pending = ref(0);
 const failed = ref(false);
@@ -128,12 +129,31 @@ const allocation = computed(() =>
 );
 const holdings = computed(() => sum(allocation.value.map((r) => r.amount)));
 const fields = [...buckets, 'rewards'] as const;
+const owner = computed(() => wallet.currentAddress);
+const watched = computed(() => rows.value.filter(row => !row.connected));
+const ownerTotal = computed(() => total(data.value[owner.value] || {}));
+const feedback = ref('');
+watch(owner, () => { feedback.value = ''; });
+function refresh() {
+  revision.value++;
+  activity.value?.refreshHistory();
+}
+async function copyAddress() {
+  const address = owner.value;
+  try {
+    await navigator.clipboard.writeText(address);
+    if (owner.value === address) feedback.value = 'copied';
+  } catch {
+    if (owner.value === address) feedback.value = 'copyError';
+  }
+}
 const ring = computed(() => {
-  const total = holdings.value;
+  const total = ownerTotal.value;
   if (!total) return 'var(--track)';
   let position = 0;
   const colors = ['var(--bright)', 'var(--green)', '#9482ef'];
-  const stops = allocation.value.map(({ amount }, i) => {
+  const stops = buckets.map((key, i) => {
+    const amount = data.value[owner.value]?.[key];
     const start = position;
     position += (Number(amount || 0) / Number(total)) * 360;
     return colors[i] + ' ' + start + 'deg ' + position + 'deg';
@@ -145,7 +165,7 @@ const ring = computed(() => {
 <template>
   <div class="holdings">
     <div class="v-section-heading">
-      <h1>{{ $t(portfolio ? 'explorer.portfolio' : 'explorer.accounts') }}</h1>
+      <h1>{{ $t('explorer.accountDetails') }}</h1>
       <button
         class="v-primary"
         :disabled="!prefix"
@@ -159,16 +179,6 @@ const ring = computed(() => {
       </button>
     </div>
     <div class="toolbar">
-      <SegmentedControl>
-        <RouterLink
-          v-for="name in ['accounts', 'portfolio']"
-          :key="name"
-          :to="'/wallet/' + name"
-          class="tab"
-          active-class="tab-active"
-          >{{ $t('explorer.' + name) }}</RouterLink
-        >
-      </SegmentedControl>
       <div v-if="rows.length" class="actions">
         <button class="precision" :aria-pressed="precise" @click="precise = !precise">
           {{ $t(precise ? 'holdings.compact' : 'holdings.precise') }}
@@ -178,7 +188,7 @@ const ring = computed(() => {
           :disabled="busy"
           :aria-label="$t('holdings.refresh')"
           :title="$t('holdings.refresh')"
-          @click="revision++"
+          @click="refresh"
         >
           <Glyph name="refresh" :class="{ spin: busy }" />
         </button>
@@ -207,85 +217,77 @@ const ring = computed(() => {
       <h2>{{ $t('holdings.empty') }}</h2>
       <button class="v-primary" @click="connect">{{ $t('explorer.connect') }}</button>
     </section>
-    <section v-else-if="portfolio" class="v-card overview" :aria-busy="busy">
-      <div class="summary">
-        <span>{{ $t('holdings.total') }}</span>
-        <div class="value">
-          {{ format(holdings) }} <small>{{ asset?.symbol }}</small>
-        </div>
-        <WalletPrice
-          v-if="asset?.coingecko_id && holdings !== undefined"
-          :id="asset.coingecko_id"
-          :quantity="format(holdings, true)"
-        />
-        <span>{{ $t('holdings.excluded') }}</span>
-      </div>
-      <div class="mix">
-        <div class="ring" :style="{ background: ring }" aria-hidden="true">
-          <div><Glyph name="chart" /></div>
-        </div>
-        <dl>
-          <div v-for="item in allocation" :key="item.key">
-            <dt>{{ $t('holdings.' + item.key) }}</dt>
-            <dd>{{ format(item.amount) }}</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-    <article v-for="row in rows" :key="row.address" class="v-card entry" :aria-busy="busy">
+    <article v-if="owner" class="v-card entry" :aria-busy="busy">
       <header>
-        <span class="badge-state" :class="{ live: row.connected }">
-          <Glyph name="wallet" />{{ row.connected ? wallet.connectedWallet.wallet : $t('holdings.added') }}
-          <span v-if="row.connected">{{ $t('holdings.connected') }}</span>
+        <span class="badge-state live"><Glyph name="wallet" />{{ wallet.connectedWallet.wallet }}
+          <span>{{ $t('holdings.connected') }}</span>
         </span>
         <div class="actions">
-          <RouterLink v-if="row.connected" class="v-link" to="/wallet/receive"
-            >{{ $t('holdings.receive') }} <Glyph name="right"
-          /></RouterLink>
-          <button v-if="row.saved" class="remove" @click="edit(row.address, false)">
-            {{ $t('holdings.remove') }}
-          </button>
+          <RouterLink class="v-link" to="/wallet/receive">{{ $t('holdings.receive') }} <Glyph name="right" /></RouterLink>
+          <label for="send" class="btn btn-primary btn-sm" @click="dialog.open('send', {}, refresh)">{{ $t('account.btn_send') }}</label>
+          <label for="transfer" class="btn btn-sm" @click="dialog.open('transfer', {chain_name:chain.current?.prettyName}, refresh)">{{ $t('account.btn_transfer') }}</label>
         </div>
       </header>
-      <RouterLink class="address" :title="row.address" :to="'/' + chain.chainName + '/account/' + row.address"
-        ><span>{{ row.address }}</span
-        ><Glyph name="external"
-      /></RouterLink>
-      <template v-if="!portfolio">
-        <svg class="wave" viewBox="0 0 460 180" aria-hidden="true">
-          <ellipse
-            v-for="i in 33"
-            :key="i"
-            cx="265"
-            cy="146"
-            rx="228"
-            ry="78"
-            :transform="'rotate(' + (i * 1.65 - 49) + ' 265 146)'"
-          />
-        </svg>
+      <button class="address" :title="owner" :aria-label="$t('holdings.copy')" @click="copyAddress">
+        <span>{{ owner }}</span><Glyph :name="feedback === 'copied' ? 'check' : 'copy'" />
+      </button>
+      <small v-if="feedback" role="status">{{ $t('holdings.' + feedback) }}</small>
+      <div class="overview">
         <div class="summary">
           <span>{{ $t('holdings.total') }}</span>
-          <div class="value">
-            {{ format(total(data[row.address] || {})) }} <small>{{ asset?.symbol }}</small>
-          </div>
+          <div class="value">{{ format(ownerTotal) }} <small>{{ asset?.symbol }}</small></div>
+          <WalletPrice v-if="asset?.coingecko_id && ownerTotal !== undefined"
+            :id="asset.coingecko_id" :quantity="format(ownerTotal, true)" />
+          <span>{{ $t('holdings.excluded') }}</span>
         </div>
-      </template>
-      <dl class="breakdown">
-        <div v-for="key in fields" :key="key">
-          <dt>{{ $t('holdings.' + key) }}</dt>
-          <dd>
-            {{ format(data[row.address]?.[key]) }} <small>{{ asset?.symbol }}</small>
-          </dd>
+        <div class="mix">
+          <div class="allocation-ring" :style="{ background: ring }" aria-hidden="true"><div><Glyph name="chart" /></div></div>
+          <dl>
+            <div v-for="key in fields" :key="key">
+              <dt>{{ $t('holdings.' + key) }}</dt>
+              <dd>{{ format(data[owner]?.[key]) }} <small>{{ asset?.symbol }}</small></dd>
+            </div>
+          </dl>
         </div>
-      </dl>
-      <details v-if="data[row.address]?.other?.length">
-        <summary>{{ $t('holdings.other') }} · {{ data[row.address].other?.length }}</summary>
-        <div v-for="c in data[row.address].other" :key="c.denom">
-          <span>{{ c.denom }}</span
-          ><b>{{ c.amount }}</b>
-        </div>
+      </div>
+      <details v-if="data[owner]?.other?.length">
+        <summary>{{ $t('holdings.other') }} · {{ data[owner].other?.length }}</summary>
+        <div v-for="c in data[owner].other" :key="c.denom"><span>{{ c.denom }}</span><b>{{ c.amount }}</b></div>
       </details>
+      <button v-if="rows[0]?.saved" class="remove" @click="edit(owner,false)">{{ $t('holdings.remove') }}</button>
     </article>
+    <section v-if="watched.length" class="v-card watchlist">
+      <h2>{{ $t('explorer.manageAddresses') }} · {{ watched.length }}</h2>
+      <details v-if="rows.length > 1">
+        <summary>{{ $t('holdings.combined', {count:rows.length}) }} · {{ format(holdings) }} {{ asset?.symbol }}</summary>
+        <p>{{ $t('holdings.excluded') }}</p>
+        <div v-for="item in allocation" :key="item.key">
+          <span>{{ $t('holdings.' + item.key) }}</span><b>{{ format(item.amount) }} {{ asset?.symbol }}</b>
+        </div>
+        <WalletPrice v-if="asset?.coingecko_id && holdings !== undefined" :id="asset.coingecko_id" :quantity="format(holdings,true)" />
+      </details>
+      <article v-for="row in watched" :key="row.address" class="watched">
+        <header>
+          <RouterLink class="address" :title="row.address" :to="'/' + chain.chainName + '/account/' + row.address">
+            <span>{{ row.address }}</span><Glyph name="external"/>
+          </RouterLink>
+          <button class="remove" @click="edit(row.address,false)">{{ $t('holdings.remove') }}</button>
+        </header>
+        <strong>{{ format(total(data[row.address] || {})) }} {{ asset?.symbol }}</strong>
+        <dl class="breakdown">
+          <div v-for="key in fields" :key="key">
+            <dt>{{ $t('holdings.' + key) }}</dt>
+            <dd>{{ format(data[row.address]?.[key]) }} <small>{{ asset?.symbol }}</small></dd>
+          </div>
+        </dl>
+        <details v-if="data[row.address]?.other?.length">
+          <summary>{{ $t('holdings.other') }} · {{ data[row.address].other?.length }}</summary>
+          <div v-for="c in data[row.address].other" :key="c.denom"><span>{{ c.denom }}</span><b>{{ c.amount }}</b></div>
+        </details>
+      </article>
+    </section>
+    <AccountActivity ref="activity" v-if="owner && chain.endpoint.address" :key="chain.chainName + ':' + owner"
+      :address="owner" :chain="chain.chainName" :holdings="data[owner] || {}" :loading="busy" @refresh="revision++" />
     <RouterLink class="v-link" to="/wallet/keplr"
       >{{ $t('holdings.keplr') }} <Glyph name="arrow"
     /></RouterLink>
@@ -325,6 +327,10 @@ details div {
   transform: rotate(45deg);
 }
 .precision {
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  padding: 10px 14px;
+  border-radius: 14px;
   font-size: 13px;
   font-weight: 590;
   color: var(--text-secondary);
@@ -385,20 +391,6 @@ details div {
   isolation: isolate;
   overflow: hidden;
 }
-.wave {
-  position: absolute;
-  width: 48%;
-  top: 0;
-  right: 0;
-  height: 100%;
-  pointer-events: none;
-  z-index: -1;
-  stroke: var(--bright);
-  stroke-width: 0.8px;
-  fill: none;
-  opacity: 0.34;
-  mask-image: linear-gradient(180deg, transparent 17%, black 45%, transparent 72%);
-}
 .badge-state {
   font-size: 16px;
   font-weight: 690;
@@ -440,7 +432,7 @@ small {
   width: 16px;
   margin-left: 5px;
 }
-.entry .summary {
+.entry .overview {
   margin-top: 26px;
 }
 .value {
@@ -488,23 +480,23 @@ dd {
   gap: clamp(16px, 2vw, 32px);
   flex-wrap: nowrap;
 }
-.ring,
-.ring div {
+.allocation-ring,
+.allocation-ring div {
   display: grid;
   place-items: center;
   border-radius: 50%;
 }
-.ring {
+.allocation-ring {
   width: clamp(88px, 11vw, 148px);
   flex: none;
   aspect-ratio: 1;
 }
-.ring div {
+.allocation-ring div {
   width: 78%;
   height: 78%;
   background: var(--surface);
 }
-.ring svg {
+.allocation-ring svg {
   width: 36%;
   height: 36%;
   color: var(--accent);
@@ -539,6 +531,19 @@ dd {
 .mix div:nth-child(2) dt::before {
   background: var(--green);
 }
+.entry .address {
+  padding:9px 12px;
+  background:var(--raised);
+  border-radius:10px;
+  font:13px/1.5 ui-monospace, monospace;
+}
+.entry .address + small { margin-left:8px; }
+.entry .remove { margin-top:14px; }
+.watched { padding-top:18px; margin-top:18px; border-top:1px solid var(--line); }
+.watched header { margin-bottom:10px; }
+.watched .address { margin:0; }
+.mix div:nth-child(4) dt::before { display:none; }
+.mix div:nth-child(4) dt { font-size:13px; }
 .mix div:nth-child(3) dt::before {
   background: #9482ef;
 }
@@ -563,9 +568,6 @@ summary {
   .breakdown {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px 12px;
-  }
-  .wave {
-    opacity: 0.15;
   }
   .mix {
     flex-basis: 100%;
@@ -598,9 +600,6 @@ summary {
     display: block;
     margin-top: 3px;
     font-size: 11px;
-  }
-  .wave {
-    display: none;
   }
   dd {
     font-size: 15px;

@@ -89,6 +89,13 @@ test('exact holdings include unbonding, exclude pending rewards and foreign bala
   assert.equal(total(row), 900719925474099300150n);
   assert.equal(sum([total(row), total(row)]), 1801439850948198600300n);
 });
+test('the account breakdown and its totals share the same snapshot', async () => {
+  const { row } = await read();
+  assert.equal(row.delegations.length, 2);
+  assert.equal(row.delegations.reduce((n, d) => n + BigInt(d.balance.amount), 0n), row.staked);
+  assert.equal(row.releases[0].entries.reduce((n, e) => n + BigInt(e.balance), 0n), row.unbonding);
+  assert.equal(row.rewardDetails.total[0].amount, row.rewards);
+});
 test('a failed endpoint leaves partial data available and suppresses incomplete totals', async () => {
   const { ok, row } = await read({
     async getStakingDelegations() {

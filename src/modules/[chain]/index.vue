@@ -2,34 +2,27 @@
 import { defineAsyncComponent } from 'vue';
 
 import { Icon } from '@iconify/vue';
-import {
-  useBlockchain,
-  useParamStore,
-} from '@/stores';
+import { useBlockchain } from '@/stores';
 import { watch, ref } from 'vue';
 import { useIndexModule, colorMap } from './indexStore';
 import { computed } from '@vue/reactivity';
 
 import NetworkOverview from '@/components/explorer/NetworkOverview.vue';
 import ProposalListItem from '@/components/ProposalListItem.vue';
-const ArrayObjectElement = defineAsyncComponent(() => import('@/components/dynamic/ArrayObjectElement.vue'));
 const PriceMarketChart = defineAsyncComponent(() => import('@/components/charts/PriceMarketChart.vue'));
 const MdEditor = defineAsyncComponent(() => import('md-editor-v3'));
-const showVersions = ref(false);
 
 const props = defineProps(['chain']);
 
 const blockchain = useBlockchain();
 const store = useIndexModule();
 
-const paramStore = useParamStore()
 const coinInfo = computed(() => {
   return store.coinInfo;
 });
 
 watch(() => blockchain.chainName, () => {
   store.loadDashboard();
-  paramStore.handleAbciInfo().catch(() => undefined);
 }, { immediate: true });
 const ticker = computed(() => store.coinInfo.tickers?.[store.tickerIndex]);
 
@@ -222,19 +215,6 @@ const amount = computed({
         </div> -->
       </div>
     </div>
-
-    <details class="v-card mt-5" @toggle="showVersions = true">
-      <summary class="p-6 cursor-pointer font-semibold">{{ $t('index.app_versions') }}</summary>
-      <div class="px-5 pb-5 overflow-auto">
-        <ArrayObjectElement v-if="showVersions" :value="paramStore.appVersion?.items" :thead="false" />
-      </div>
-    </details>
-    <details v-if="!store.coingeckoId" class="v-card mt-5" @toggle="showVersions = true">
-      <summary class="p-6 cursor-pointer font-semibold">{{ $t('index.node_info') }}</summary>
-      <div class="px-5 pb-5 overflow-auto">
-        <ArrayObjectElement v-if="showVersions" :value="paramStore.nodeVersion?.items" :thead="false" />
-      </div>
-    </details>
   </div>
 </template>
 

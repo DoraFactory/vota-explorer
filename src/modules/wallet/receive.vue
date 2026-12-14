@@ -34,7 +34,7 @@ async function copy() {
     </template>
     <button v-else class="v-primary" @click="connect">{{ $t('explorer.connect') }}</button>
     <RouterLink class="v-link" to="/wallet/accounts"
-      >{{ $t('explorer.accounts') }}<Glyph name="arrow"
+      >{{ $t('explorer.accountDetails') }}<Glyph name="arrow"
     /></RouterLink>
   </div>
 </template>

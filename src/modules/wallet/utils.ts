@@ -1,7 +1,7 @@
 import { fromBech32, toBase64, toBech32 } from '@cosmjs/encoding';
 import { accountReader } from '../../libs/accountSnapshot';
 import type { CosmosRestClient } from '@/libs/client';
-import type { Coin } from '@/types';
+import type { Coin, Delegation, UnbondingResponses, DelegatorRewards } from '@/types';
 
 type Saved = { chainName: string; address: string };
 export type Watchlist = Record<string, Saved[]>;
@@ -65,6 +65,9 @@ export type Holdings = {
   unbonding?: bigint;
   rewards?: string;
   other?: Coin[];
+  delegations?: Delegation[];
+  releases?: UnbondingResponses[];
+  rewardDetails?: DelegatorRewards;
 };
 export const buckets = ['bank', 'staked', 'unbonding'] as const;
 export function sum(items: (bigint | undefined)[]) {
@@ -113,6 +116,7 @@ export async function loadHoldings(
       ),
     reader.getStakingDelegations(address).then(({ delegation_responses }) =>
       update({
+        delegations: delegation_responses,
         staked: delegation_responses.reduce((n, d) => {
           if (d.balance.denom !== denom) throw Error('Unexpected bond denomination');
           return n + amount(d.balance.amount);
@@ -121,13 +125,17 @@ export async function loadHoldings(
     ),
     reader.getStakingDelegatorUnbonding(address).then(({ unbonding_responses }) =>
       update({
+        releases: unbonding_responses,
         unbonding: unbonding_responses.reduce(
           (n, d) => d.entries.reduce((v, e) => v + amount(e.balance), n),
           BigInt(0)
         ),
       })
     ),
-    reader.getDistributionDelegatorRewards(address).then(({ total }) => update({ rewards: native(total) })),
+    reader.getDistributionDelegatorRewards(address).then(result => update({
+      rewards: native(result.total),
+      rewardDetails: result,
+    })),
   ]);
   return !!reader.snapshotHeight && results.every((r) => r.status === 'fulfilled');
 }

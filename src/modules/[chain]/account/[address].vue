@@ -25,7 +25,10 @@ import type {
 import type { Coin } from '@cosmjs/amino';
 import Countdown from '@/components/Countdown.vue';
 
-const props = defineProps(['address', 'chain']);
+import type { Holdings } from '@/modules/wallet/utils';
+
+const props = defineProps<{ address: string; chain: string; holdings?: Holdings; loading?: boolean }>();
+const emit = defineEmits<{ (event:'refresh'): void }>();
 
 const { t } = useI18n();
 const blockchain = useBlockchain();
@@ -93,6 +96,10 @@ const assetState = computed(() => {
   return verified.value ? 'ready' : 'error';
 });
 function retryAssets() {
+  if (props.holdings) {
+    emit('refresh');
+    return;
+  }
   // A retry starts a fresh snapshot for all four sections, never just one.
   verified.value = false;
   const current = accountReader(blockchain.rpc);
@@ -110,9 +117,22 @@ const unbondingTotal = computed(() => unbonding.value.reduce((total, record) =>
 
 function loadAccount() {
   loadInfo();
-  retryAssets();
+  if (!props.holdings) retryAssets();
 }
 watch(() => [props.address, blockchain.endpoint.address], loadAccount, { immediate: true });
+// The connected wallet already loaded these details at the same height as
+// its balance. Only public address pages need an independent asset query.
+watch(() => [props.holdings, props.loading], () => {
+  const values = props.holdings;
+  if (!values) return;
+  const missing = props.loading ? 'loading' : 'error';
+  delegations.value = values.delegations ?? [];
+  delegationState.value = values.delegations ? 'ready' : missing;
+  unbonding.value = values.releases ?? [];
+  unbondingState.value = values.releases ? 'ready' : missing;
+  rewards.value = values.rewardDetails ?? { rewards: [], total: [] };
+  rewardState.value = Array.isArray(values.rewardDetails?.rewards) ? 'ready' : missing;
+}, { immediate: true, deep: true });
 const totalAmountByCategory = computed(() => {
   function nativeAmount(coins: Coin[]) {
     return coins.reduce((sum, coin) => coin.denom === bondDenom.value ? sum + Number(coin.amount) : sum, 0);
@@ -142,13 +162,20 @@ const totalValue = computed(() => {
   return '$' + value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 });
 
-function updateEvent() {
+function refreshHistory() {
   historyRevision.value++;
-  loadAccount();
+  loadInfo();
+}
+defineExpose({ refreshHistory });
+
+function updateEvent() {
+  refreshHistory();
+  retryAssets();
 }
 </script>
 <template>
   <div>
+    <template v-if="!holdings">
     <!-- address -->
     <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
       <div class="flex items-center">
@@ -354,6 +381,7 @@ function updateEvent() {
       </div>
     </div>
 
+    </template>
     <!-- Delegations -->
     <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
       <div class="flex justify-between">
@@ -404,7 +432,7 @@ function updateEvent() {
                     rewards?.rewards?.find(
                       (x) =>
                         x.validator_address === v.delegation.validator_address
-                    )?.reward
+                    )?.reward, true, '0,0.[0000]'
                   )
                 }}
               </td>
@@ -526,13 +554,13 @@ function updateEvent() {
     <TransactionHistory :key="historyRevision + blockchain.endpoint.address" kind="account" :chain="chain" :address="address" />
 
     <!-- Account -->
-    <div class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow">
-      <h2 class="card-title mb-4">{{ $t('account.acc') }}</h2>
+    <details class="bg-base-100 px-4 pt-3 pb-4 rounded mb-4 shadow" :open="!holdings">
+      <summary class="cursor-pointer font-semibold">{{ $t('holdings.chainDetails') }}</summary>
       <AccountQueryNotice :state="accountState" :subject="$t('account.acc')" @retry="loadInfo" />
       <template v-if="accountState === 'ready'">
         <DynamicComponent v-if="account" :value="account" />
         <p v-else>{{ $t('account.error') }}</p>
       </template>
-    </div>
+    </details>
   </div>
 </template>
