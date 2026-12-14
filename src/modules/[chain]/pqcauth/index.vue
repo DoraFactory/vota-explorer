@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import Glyph from '@/components/explorer/Glyph.vue';
-import SignalField from '@/components/explorer/SignalField.vue';
+import Horizon from '@/components/explorer/Horizon.vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useWalletStore, useBlockchain, useTxDialog } from '@/stores';
@@ -242,7 +242,7 @@ function openWallet() {
 <template>
   <div class="pqc-center">
     <header class="pqc-hero" :class="{ compact: wallet.currentAddress }">
-      <SignalField class="pqc-art" />
+      <Horizon class="pqc-art" />
       <div>
         <div class="pqc-network" v-if="supported"><span></span>vota-testnet</div>
         <h1>PQC<span>Auth</span></h1>
@@ -253,8 +253,7 @@ function openWallet() {
       </div>
     </header>
     <div v-if="!supported" class="v-card p-6">{{ t('PQCAuth 当前仅支持 Dora Vota 测试网。','PQCAuth is available on the Dora Vota testnet only.') }}</div>
-    <div v-else class="pqc-layout">
-      <div class="pqc-stack">
+    <div v-else class="pqc-layout pqc-stack">
         <section v-if="!wallet.currentAddress" class="v-card pqc-setup">
           <h2>{{ t('如何开启保护','Set up protection') }}</h2>
           <ol>
@@ -341,6 +340,31 @@ function openWallet() {
           <button v-if="policy?.self_enforced && snapshot.params.effective_enforcement_mode === 'ENFORCEMENT_MODE_OPTIONAL'" class="btn pqc-danger" :disabled="pqc.busy || paused" @click="manage('disable')"><Glyph name="shieldOff" />{{ t('关闭保护','Turn off protection') }}</button>
         </div>
       </section>
+      <aside class="pqc-stack">
+        <section class="v-card pqc-signer">
+          <div class="pqc-row">
+            <img src="../../../assets/signer.png" alt="" width="44" height="44"/>
+            <div><h2>PQC Signer</h2><p>{{ t('Chrome 浏览器扩展','Chrome extension') }}</p></div>
+          </div>
+          <template v-if="wallet.currentAddress">
+            <p v-if="connectionState === 'idle'" class="signer-hint">{{ t('连接时自动检测插件，并用 Keplr 地址和公钥匹配账户。不会签名或发送交易。','Checks the extension and matches your Keplr address and public key. No transaction is signed or sent.') }}</p>
+            <p v-else role="status" class="signer-hint" :class="{ 'text-error': connectionState === 'error', 'text-success': connectionState === 'connected' }">{{ connectionMessage }}</p>
+          <button class="btn btn-outline"  :disabled="pqc.busy || connectionState === 'connecting'" @click="connect">{{ connectionState === 'connected' ? t('重新连接签名器','Reconnect signer') : t('连接 PQC Signer','Connect PQC Signer') }}</button>
+          </template>
+          <template v-else>
+          <span role="status" aria-live="polite" class="text-sm" :class="pluginState === 'ready' ? 'text-success' : pluginState === 'error' ? 'text-error' : pluginState === 'update' ? 'text-warning' : ''">{{ pluginState === 'update' ? t('请更新 PQC Signer，以支持加密备份和暂停期间取消恢复。','Update PQC Signer for encrypted backups and cancellation during a pause.') : pluginState === 'ready' ? t('已检测到 Dora PQC Signer','Dora PQC Signer detected') : pluginState === 'checking' ? t('正在检测插件，无需连接钱包。','Checking the extension. No wallet connection needed.') : pluginState === 'error' ? t('插件未响应，请确认已安装或启用，刷新页面后重试。','The extension did not respond. Check that it is installed and enabled, then reload and retry.') : t('仅检测插件是否可用，不会唤起 Keplr。','Checks extension availability only. Does not open Keplr.') }}</span>
+
+          <button class="btn btn-outline" :disabled="pluginState === 'checking'" @click="checkPlugin">
+            <Glyph :name="pluginState === 'ready' ? 'check' : 'plugin'" />
+            {{ pluginState === 'checking' ? t('正在检测…','Checking…') : t('检测 PQC 插件','Check PQC extension') }}
+          </button>
+          </template>
+        <details class="pqc-help">
+          <summary>{{ t('哪些交易需要双重确认？','Which actions need two approvals?') }}<Glyph name="down" /></summary>
+          <p>{{ t('保护生效后，转账、质押、解除质押、重新委托、奖励与佣金领取、治理投票、提案存款和 IBC 转账均按链上策略签名。普通账户可以继续使用 Keplr。','Protected transfers, staking, unstaking, redelegation, rewards, commission, governance votes, proposal deposits and IBC transfers use both signatures. Ordinary accounts can keep using Keplr alone.') }}</p>
+        </details>
+        </section>
+      </aside>
       <section v-if="unresolved.length" class="v-card pqc-history">
         <h2>{{ t('历史交易结果未知，请勿重新发送','Unresolved transactions · Do not resend') }}</h2>
         <div v-for="r in unresolved" :key="r.txhash" class="mt-3 flex flex-wrap items-center gap-3">
@@ -363,27 +387,6 @@ function openWallet() {
         <RouterLink v-if="explorerTx" :to="explorerTx" class="link">{{ t('查看交易','View transaction') }}</RouterLink>
       </section>
 
-      </div>
-      <aside class="pqc-stack">
-        <section class="v-card pqc-signer">
-          <div class="pqc-row">
-            <img src="../../../assets/signer.png" alt="" width="44" height="44"/>
-            <div><h2>PQC Signer</h2><p>{{ t('Chrome 浏览器扩展','Chrome extension') }}</p></div>
-          </div>
-          <template v-if="wallet.currentAddress">
-            <p v-if="connectionState === 'idle'" class="signer-hint">{{ t('连接时自动检测插件，并用 Keplr 地址和公钥匹配账户。不会签名或发送交易。','Checks the extension and matches your Keplr address and public key. No transaction is signed or sent.') }}</p>
-            <p v-else role="status" class="signer-hint" :class="{ 'text-error': connectionState === 'error', 'text-success': connectionState === 'connected' }">{{ connectionMessage }}</p>
-          <button class="btn btn-outline"  :disabled="pqc.busy || connectionState === 'connecting'" @click="connect">{{ connectionState === 'connected' ? t('重新连接签名器','Reconnect signer') : t('连接 PQC Signer','Connect PQC Signer') }}</button>
-          </template>
-          <template v-else>
-          <span role="status" aria-live="polite" class="text-sm" :class="pluginState === 'ready' ? 'text-success' : pluginState === 'error' ? 'text-error' : pluginState === 'update' ? 'text-warning' : ''">{{ pluginState === 'update' ? t('请更新 PQC Signer，以支持加密备份和暂停期间取消恢复。','Update PQC Signer for encrypted backups and cancellation during a pause.') : pluginState === 'ready' ? t('已检测到 Dora PQC Signer','Dora PQC Signer detected') : pluginState === 'checking' ? t('正在检测插件，无需连接钱包。','Checking the extension. No wallet connection needed.') : pluginState === 'error' ? t('插件未响应，请确认已安装或启用，刷新页面后重试。','The extension did not respond. Check that it is installed and enabled, then reload and retry.') : t('仅检测插件是否可用，不会唤起 Keplr。','Checks extension availability only. Does not open Keplr.') }}</span>
-
-          <button class="btn btn-outline" :disabled="pluginState === 'checking'" @click="checkPlugin">
-            <Glyph :name="pluginState === 'ready' ? 'check' : 'plugin'" />
-            {{ pluginState === 'checking' ? t('正在检测…','Checking…') : t('检测 PQC 插件','Check PQC extension') }}
-          </button>
-          </template>
-        </section>
         <section class="v-card pqc-info">
           <h2><Glyph name="lock" />{{ t('备份与恢复','Backup & recovery') }}</h2>
           <div class="backup-path">
@@ -394,12 +397,7 @@ function openWallet() {
             <h3>{{ t('仅有恢复密钥备份','Recovery key backup only') }}</h3>
             <p>{{ t('恢复密钥请离线保存。恢复需要 dorad 命令行工具和原钱包签名。','Keep the recovery key offline. Recovery requires the dorad CLI and a signature from the original wallet.') }}</p>
           </div>
-        <details class="pqc-help">
-          <summary>{{ t('哪些交易需要双重确认？','Which actions need two approvals?') }}<Glyph name="down" /></summary>
-          <p>{{ t('保护生效后，转账、质押、解除质押、重新委托、奖励与佣金领取、治理投票、提案存款和 IBC 转账均按链上策略签名。普通账户可以继续使用 Keplr。','Protected transfers, staking, unstaking, redelegation, rewards, commission, governance votes, proposal deposits and IBC transfers use both signatures. Ordinary accounts can keep using Keplr alone.') }}</p>
-        </details>
         </section>
-      </aside>
     </div>
   </div>
 </template>
@@ -408,11 +406,10 @@ function openWallet() {
 .pqc-center { overflow-wrap:anywhere; }
 .pqc-hero {
   isolation:isolate; position:relative; overflow:hidden; border-radius:22px; border:1px solid #ffffff15;
-  background:radial-gradient(ellipse at 75% 70%,#452515,transparent 58%),linear-gradient(110deg,#16171c,#1c1716);
+  background:#121319;
   padding:40px 46px; margin-bottom:22px; color:#fff;
 }
-.pqc-hero:before { content:''; position:absolute; inset:0; z-index:-1; background:radial-gradient(#ffbd764d .9px, transparent 1px) 0 0/19px 19px; mask-image:linear-gradient(90deg,transparent 35%,#000); }
-.pqc-hero>div { max-width:50%; }
+.pqc-hero>div:not(.pqc-art) { max-width:50%; }
 .pqc-network { display:flex; gap:9px; align-items:center; font-size:12px; color:#ffb579; font-weight:500; letter-spacing:.025em; }
 .pqc-network span { height:6px; width:6px; border-radius:100%; background:#ff8a36; }
 .pqc-hero h1 { font-weight:770; font-size:56px; letter-spacing:-.04em; line-height:1.13; margin:9px 0 12px; }
@@ -420,12 +417,20 @@ function openWallet() {
 .pqc-hero p { color:#c8c8d0; max-width:485px; font-size:16px; }
 .pqc-hero button { margin-top:24px; min-height:46px; }
 .pqc-hero button svg:last-child { margin-left:12px; width:18px; }
-.pqc-hero .pqc-art { right:0; width:56%; top:0; z-index:-1; opacity:.83; }
+.pqc-hero .pqc-art { right:0; width:61%; }
 .pqc-hero.compact { padding-block:26px; }
 .compact h1 { font-size:36px; margin-bottom:7px; }
 .compact p { font-size:14px; }
-.pqc-layout { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(350px,1fr); align-items:start; gap:22px; }
-.pqc-stack { display:grid; grid-template-columns:100%; gap:18px; min-width:0; }
+.pqc-stack { display:grid; min-width:0; }
+.pqc-layout { grid-template-columns:minmax(0,1.8fr) minmax(350px,1fr); gap:20px; }
+.pqc-info,.pqc-history { grid-column:1/-1; }
+.pqc-info { display:grid; grid-template-columns:1fr 1fr; column-gap:32px; }
+.pqc-info h2 { grid-column:1/-1; }
+.pqc-signer,.pqc-account { display:flex; flex-direction:column; }
+.pqc-signer .btn { margin-top:auto; }
+.pqc-account .pqc-keys { flex:1; align-content:center; }
+.pqc-signer .pqc-help { margin-top:20px; }
+.pqc-info .backup-path { padding-left:16px; border-color:var(--soft); }
 .pqc-stack>.v-card { padding:26px; }
 .pqc-stack>section p,.pqc-signer>span,.pqc-help p { color:var(--text-secondary); font-size:14px; line-height:1.65; }
 .pqc-stack .text-warning { color:var(--accent); }
@@ -508,12 +513,13 @@ function openWallet() {
 }
 @media(max-width:660px) {
   .pqc-hero,.pqc-hero.compact { padding:23px 20px; border-radius:18px; margin-bottom:16px; }
-  .pqc-hero>div { max-width:100%; }
+  .pqc-hero>div:not(.pqc-art) { max-width:100%; }
   .pqc-hero h1 { font-size:36px; margin:8px 0 24px; }
   .pqc-hero .pqc-art { width:58%; height:105px; opacity:.56; }
   .pqc-hero p { font-size:14px; }
   .pqc-hero button { width:100%; margin-top:18px; }
   .pqc-stack>.v-card { padding:19px; }
+  .pqc-info { grid-template-columns:1fr; }
   .pqc-keys { gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .pqc-keys>div { padding:11px; }
   .pqc-keys>div>div { gap:5px; font-size:12px; flex-wrap:wrap; }

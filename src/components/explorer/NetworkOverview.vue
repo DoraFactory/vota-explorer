@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { useBankStore, useBaseStore, useBlockchain, useFormatter, useMintStore, useStakingStore } from '@/stores';
 import DoraPrice from './DoraPrice.vue';
 import Glyph from './Glyph.vue';
-import SignalField from './SignalField.vue';
+import Horizon from './Horizon.vue';
 import BlockFeed from './BlockFeed.vue';
 import NavbarSearch from '@/layouts/components/NavbarSearch.vue';
 import { useBlockFeed } from './useBlockFeed';
@@ -34,7 +34,7 @@ const metrics = computed(() => {
 </script>
 <template>
   <div class="v-hero">
-    <SignalField />
+    <Horizon />
     <div class="hero-copy">
       <h1>Dora Vota <span>{{ $t('explorer.title') }}</span></h1>
       <NavbarSearch inline hero />
@@ -83,8 +83,7 @@ const metrics = computed(() => {
   </div>
 </template>
 <style scoped>
-.v-hero { position:relative; isolation:isolate; display:flex; align-items:center; min-height:300px; margin:-36px calc(50% - 50vw) -48px; padding:0 max(calc((100vw - 1280px)/2),56px) 36px; background:linear-gradient(108deg,#111217 12%,#171619 65%,#211610); overflow:hidden; }
-.v-hero:before { content:''; position:absolute; inset:0; background-image:linear-gradient(to right,#ffffff09 1px, transparent 1px),linear-gradient(to bottom,#ffffff09 1px, transparent 1px); background-size:48px 48px; mask-image:linear-gradient(90deg,transparent 10%,#000 85%); }
+.v-hero { position:relative; isolation:isolate; display:flex; align-items:center; min-height:300px; margin:-36px calc(50% - 50vw) -48px; padding:0 max(calc((100vw - 1280px)/2),56px) 36px; background:#101116; overflow:hidden; }
 .v-hero:after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 65%,#0c0d10); pointer-events:none; }
 .hero-copy { position:relative; z-index:1; width:min(580px,54vw); color:white; }
 h1 { font-size:clamp(42px,3.8vw,60px); line-height:1.13; font-weight:770; letter-spacing:-.04em; margin-bottom:28px; }
