@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { useBlockchain, useFormatter } from '@/stores';
 import { PageRequest, type Connection, type Pagination } from '@/types';
@@ -7,8 +8,9 @@ import { ref } from 'vue';
 
 import ChainRegistryClient from '@ping-pub/chain-registry-client';
 import type { IBCPath } from '@ping-pub/chain-registry-client/dist/types';
-import router from '@/router';
+import { useRoute } from 'vue-router';
 import { useIBCModule } from './connStore';
+const route = useRoute();
 
 const props = defineProps(['chain']);
 const chainStore = useBlockchain();
@@ -28,8 +30,8 @@ function pageload(p: number) {
   chainStore.rpc.getIBCConnections(pageRequest.value).then((x) => {
     list.value = x.connections;
     pageResponse.value = x.pagination
-    if(x.pagination.total && Number(x.pagination.total) > 0) {
-      ibcStore.showConnection(0)
+    if(!route.params.connection_id && x.connections?.length) {
+      ibcStore.showConnection(x.connections[0].id)
     }
   });
 }
@@ -37,31 +39,41 @@ function pageload(p: number) {
 </script>
 <template>
   <div>
-    <div class="bg-base-100 px-4 pt-3 pb-4 rounded shadow">
+    <div class="v-card connection-picker">
       <div class="flex flex-wrap gap-4  items-center">
-        <h2 class="card-title py-4">{{ $t('ibc.title') }}</h2>
-        <div class="tabs tabs-boxed">
-          <a class="tab" :class="{ 'tab-active': tab === 'registry' }" @click="tab = 'registry'">{{ $t('ibc.registry') }}</a>
-          <a class="tab" :class="{ 'tab-active': tab === 'favorite' }" @click="tab = 'favorite'">{{ $t('module.favorite') }}</a>
-        </div>
+        <h2 class="card-title">{{ $t('ibc.title') }}</h2>
+        <SegmentedControl :aria-label="$t('ibc.title')">
+          <button class="tab" :class="{ 'tab-active': tab === 'registry' }" :aria-pressed="tab === 'registry'" @click="tab = 'registry'">{{ $t('ibc.registry') }}</button>
+          <button class="tab" :class="{ 'tab-active': tab === 'favorite' }" :aria-pressed="tab === 'favorite'" @click="tab = 'favorite'">{{ $t('explorer.byId') }}</button>
+        </SegmentedControl>
       </div>
       <div>
         <div v-show="tab === 'registry'" class="flex flex-wrap gap-1 p-4 ">
-          <span v-for="s in ibcStore.commonIBCs" class="btn btn-xs btn-link mr-1" @click="ibcStore.fetchConnection(s.path)">{{ s.from }}
-            &#x21cc; {{ s.to }}</span>
+          <p class="text-secondary text-sm" v-if="!ibcStore.commonIBCs.length">{{ $t('explorer.registryEmpty') }}</p>
+          <button v-for="s in ibcStore.commonIBCs" class="btn btn-sm btn-outline mr-1" @click="ibcStore.fetchConnection(s.path)">{{ s.from }}
+            &#x21cc; {{ s.to }}</button>
         </div>
         <div v-show="tab === 'favorite'" class="flex flex-wrap gap-1 p-4 ">
-          <div class="join border border-primary">
-            <button class="join-item px-2">{{ $t('ibc.connection_id') }}:</button>
-            <input v-model="ibcStore.connectionId" type=number class="input input-bordered w-40 join-item" min="0"
+          <div class="flex items-center flex-wrap gap-2">
+            <label for="connection-number">{{ $t('ibc.connection_id') }}</label>
+            <input id="connection-number" v-model="ibcStore.connectionId" type="number" class="input input-bordered w-32" min="0"
               :max="pageResponse.total || 0" :placeholder="`0~${pageResponse.total}`" />
-            <button class="join-item btn  btn-primary" @click="ibcStore.showConnection()">{{ $t('ibc.btn_apply') }}</button>
+            <button class="btn btn-primary" @click="ibcStore.showConnection()">{{ $t('ibc.btn_apply') }}</button>
           </div>
         </div>
       </div>
-      <div class="overflow-auto mt-5">
+    </div>
+    <div class="mt-5">
         <router-view :key="$route.fullPath"></router-view>
-      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.connection-picker { padding:20px 24px; }
+.connection-picker>div:first-child { justify-content:space-between; margin-bottom:16px; }
+.connection-picker>div:nth-child(2)>div { padding:0; }
+@media(max-width:600px) {
+  .connection-picker { padding:18px; }
+}
+</style>

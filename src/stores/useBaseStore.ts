@@ -12,12 +12,18 @@ export const useBaseStore = defineStore('baseStore', {
             earlest: {} as Block,
             latest: {} as Block,
             recents: [] as Block[],
-            theme: (window.localStorage.getItem('theme') || 'dark') as
-                | 'light'
-                | 'dark',
+            previewHeight: 0,
+            blockStatus: 'loading' as 'loading' | 'live' | 'delayed' | 'unavailable',
+            blockRequest: 0,
+            theme: 'dark' as const,
         };
     },
     getters: {
+        feedStatus(): 'live' | 'preview' | 'delayed' | 'unavailable' | 'loading' {
+            if (this.blockStatus === 'unavailable') return 'unavailable';
+            if (this.previewHeight > Number(this.latest?.block?.header.height ?? 0)) return 'preview';
+            return this.blockStatus;
+        },
         blocktime(): number {
             if (this.earlest?.block?.header && this.latest?.block?.header) {
                 if (
@@ -66,16 +72,48 @@ export const useBaseStore = defineStore('baseStore', {
     },
     actions: {
         async initial() {
-            this.fetchLatest();
+            this.fetchLatest().catch(() => undefined);
         },
-        async clearRecentBlocks() {
+        resetBlockFeed() {
+            this.blockRequest++;
+            this.latest = {} as Block;
+            this.earlest = {} as Block;
             this.recents = [];
+            this.previewHeight = 0;
+            this.blockStatus = 'loading';
         },
         async fetchLatest() {
-            const latest = await this.blockchain.rpc?.getBaseBlockLatest();
-            // Initialization can run before the endpoint is ready. Keep the
-            // previous valid block instead of replacing it with undefined.
-            if (!latest?.block?.header) return this.latest;
+            const client = this.blockchain.rpc;
+            if (!client) return this.latest;
+            const request = ++this.blockRequest;
+            const current = () => client === this.blockchain.rpc && request === this.blockRequest;
+            let latest: Block;
+            try {
+                latest = await client.getBaseBlockLatest();
+                if (!current()) return this.latest;
+                const header = latest?.block?.header;
+                const expected = this.blockchain.chainName === 'doravotatestnet' ? 'vota-testnet'
+                    : this.blockchain.chainName === 'doravota' ? 'vota-ash' : this.blockchain.current?.chainId;
+                if (!header?.chain_id || (expected && header.chain_id !== expected) ||
+                    !latest.block_id?.hash || !/^[1-9]\d*$/.test(header.height) ||
+                    !Number.isSafeInteger(Number(header.height)) || !Number.isFinite(Date.parse(header.time)))
+                    throw Error('Invalid latest block or unexpected network');
+                const previous = this.latest?.block?.header;
+                if (previous && header.chain_id === previous.chain_id) {
+                    if (Number(header.height) < Number(previous.height)) {
+                        this.blockStatus = 'delayed';
+                        return this.latest;
+                    }
+                    if (header.height === previous.height && latest.block_id.hash !== this.latest.block_id.hash)
+                        throw Error('Inconsistent block at the current height');
+                }
+                const age = Date.now() - Date.parse(header.time);
+                this.blockStatus = age < -5000 || age > 30000 ? 'delayed' : 'live';
+            } catch (error) {
+                if (!current()) return this.latest;
+                this.blockStatus = 'unavailable';
+                throw error;
+            }
             this.latest = latest;
             if (
                 !this.earlest ||

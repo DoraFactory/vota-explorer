@@ -9,6 +9,10 @@ import {
 } from '@/stores';
 import { onMounted, computed, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
+import TransactionHistory from '@/components/TransactionHistory.vue';
+import ValidatorDelegators from '@/components/ValidatorDelegators.vue';
+import { HttpError } from '@/libs/http';
+import ConsensusKeyBadge from '@/components/explorer/ConsensusKeyBadge.vue';
 import CommissionRate from '@/components/ValidatorCommissionRate.vue';
 import {
   consensusPubkeyToHexAddress,
@@ -16,7 +20,7 @@ import {
   pubKeyToValcons,
   valoperToPrefix,
 } from '@/libs';
-import type { Coin, Delegation, PaginatedTxs, Validator } from '@/types';
+import type { Coin, Delegation, Validator } from '@/types';
 
 const props = defineProps(['validator', 'chain']);
 
@@ -42,24 +46,17 @@ const addresses = ref(
     valCons: string;
   }
 );
-const selfBonded = ref({} as Delegation);
+const selfBond = ref<Coin>();
 const delegatorBonded = ref({} as Delegation);
 
 addresses.value.account = operatorAddressToAccount(validator);
-// load self bond
-staking
-  .fetchValidatorDelegation(validator, addresses.value.account)
-  .then((x) => {
-    if (x) {
-      selfBonded.value = x.delegation_response;
+staking.fetchValidatorDelegation(validator, addresses.value.account)
+  .then(result => { selfBond.value = result?.delegation_response?.balance; })
+  .catch(error => {
+    if (error instanceof HttpError && error.status === 404) {
+      selfBond.value = { amount: '0', denom: staking.params.bond_denom || blockchain.current?.assets[0]?.base || 'peaka' };
     }
   });
-
-const txs = ref({} as PaginatedTxs);
-
-blockchain.rpc.getTxsBySender(addresses.value.account).then((x) => {
-  txs.value = x;
-});
 
 const apr = computed(() => {
   const rate = v.value.commission?.commission_rates.rate || 0;
@@ -71,13 +68,8 @@ const apr = computed(() => {
 });
 
 const selfRate = computed(() => {
-  if (selfBonded.value.balance?.amount) {
-    return format.calculatePercent(
-      selfBonded.value.balance.amount,
-      v.value.tokens
-    );
-  }
-  return '-';
+  if (selfBond.value?.amount === '0') return '0%';
+  return format.calculatePercent(selfBond.value?.amount, v.value.tokens);
 });
 
 const hasDelegatorBonded = computed(() => {
@@ -214,7 +206,10 @@ const tipMsg = computed(() => {
               </div>
             </div>
             <div class="mx-2">
-              <h4>{{ v.description?.moniker }}</h4>
+              <div class="flex items-center flex-wrap gap-2">
+                <h4>{{ v.description?.moniker }}</h4>
+                <ConsensusKeyBadge v-if="v.operator_address" :pubkey="v.consensus_pubkey" />
+              </div>
               <div class="text-sm mb-4">
                 {{ v.description?.identity || '-' }}
               </div>
@@ -278,13 +273,13 @@ const tipMsg = computed(() => {
                 <Icon icon="mdi-shield-account-outline" class="text-xl mr-1" />
                 <span class="font-bold mr-2">{{ $t('staking.status') }}: </span
                 ><span>
-                  {{ String(v.status).replace('BOND_STATUS_', '') }}
+                  {{ v.status?.replace('BOND_STATUS_', '') || '—' }}
                 </span>
               </div>
               <div class="flex items-center">
                 <Icon icon="mdi-shield-alert-outline" class="text-xl mr-1" />
                 <span class="font-bold mr-2">{{ $t('staking.jailed') }}: </span>
-                <span> {{ v.jailed || '-' }} </span>
+                <span> {{ typeof v.jailed === 'boolean' ? $t(v.jailed ? 'explorer.yes' : 'explorer.no') : '—' }} </span>
               </div>
             </div>
           </div>
@@ -319,7 +314,8 @@ const tipMsg = computed(() => {
               </div>
               <div class="ml-3 flex flex-col justify-center">
                 <h4>
-                  {{ format.formatToken(selfBonded.balance) }} ({{ selfRate }})
+                  <template v-if="selfBond">{{ format.formatToken(selfBond) }} ({{ selfRate }})</template>
+                  <template v-else>—</template>
                 </h4>
                 <span class="text-sm">{{ $t('staking.self_bonded') }}</span>
               </div>
@@ -496,54 +492,20 @@ const tipMsg = computed(() => {
                   @click="copyWebsite(JSON.stringify(v.consensus_pubkey) || '')"
                 />
               </div>
-            <div class="text-xs">{{ v.consensus_pubkey }}</div>
+            <details v-if="v.consensus_pubkey" class="mt-1 text-xs">
+              <summary class="cursor-pointer text-primary">{{ $t('staking.view_consensus_key') }}</summary>
+              <pre class="mt-2 p-3 rounded-lg bg-base-200 whitespace-pre-wrap break-all">{{ JSON.stringify(v.consensus_pubkey, null, 2) }}</pre>
+            </details>
           </div>
         </div>
       </div>
     </div>
-    <div class="mt-5 bg-base-100 shadow rounded p-4">
-      <div class="text-lg mb-4 font-semibold">{{ $t('account.transactions') }}</div>
-      <div class="rounded overflow-auto">
-        <table class="table validatore-table w-full">
-          <thead>
-            <th class="text-left pl-4" style="position: relative; z-index: 2">
-              {{ $t('account.height') }}
-            </th>
-            <th class="text-left pl-4">{{ $t('account.hash') }}</th>
-            <th class="text-left pl-4" width="40%">{{ $t('account.messages') }}</th>
-            <th class="text-left pl-4">{{ $t('account.time') }}</th>
-          </thead>
-          <tbody>
-            <tr v-for="(item, i) in txs.tx_responses">
-              <td class="text-sm text-primary">
-                <RouterLink :to="`/${props.chain}/block/${item.height}`">{{
-                  item.height
-                }}</RouterLink>
-              </td>
-              <td class="truncate text-primary" style="max-width: 200px">
-                <RouterLink :to="`/${props.chain}/tx/${item.txhash}`">
-                  {{ item.txhash }}
-                </RouterLink>
-              </td>
-              <td>
-                <div class="flex items-center">
-                  <span class="mr-2">{{
-                    format.messages(item.tx.body.messages)
-                  }}</span>
-                  <Icon
-                    v-if="item.code === 0"
-                    icon="mdi-check"
-                    class="text-yes"
-                  />
-                  <Icon v-else icon="mdi-multiply" class="text-no" />
-                </div>
-              </td>
-              <td width="150">{{ format.toDay(item.timestamp, 'from') }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ValidatorDelegators
+      :key="JSON.stringify([props.chain, props.validator, blockchain.endpoint.address])"
+      :chain="props.chain"
+      :validator="props.validator"
+    />
+    <TransactionHistory :key="blockchain.endpoint.address" kind="validator" :chain="props.chain" :address="validator" />
     <div class="toast" v-show="showCopyToast === 1">
       <div class="alert alert-success">
         <div class="text-xs md:!text-sm">

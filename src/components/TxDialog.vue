@@ -5,6 +5,7 @@ const chainStore = useBlockchain()
 </script>
 <template>
   <ping-tx-dialog
+    default-memo="DoraVota explorer"
     :type="store.type"
     :sender="store.sender"
     :endpoint="store.endpoint"

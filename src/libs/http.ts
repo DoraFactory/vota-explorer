@@ -1,12 +1,19 @@
 import fetch from 'cross-fetch';
 
+export class HttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP error: ${status}`);
+  }
+}
+
 export async function fetchData<T>(
   url: string,
-  adapter: (source: any) => T
+  adapter: (source: any) => T,
+  signal?: AbortSignal
 ): Promise<T> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) {
-    throw new Error(`HTTP error: ${response.status}`);
+    throw new HttpError(response.status);
   }
   const data = await response.json();
   return adapter(data);

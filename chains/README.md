@@ -40,7 +40,7 @@
 ```
 - **chain_name** the name to identify the chain on ping.pub, would be better to use the same one as regitstry
 - **api** the rest api endpoint.(make sure that CORS is enabled: `Allow-Control-Allow-Origin: *`)
-- **rpc** the rpc endpoint, make sure that the port is added. rpc endpoint is only used for state sync. it's optional.
+- **rpc** RPC endpoints used by the consensus monitor. Include the port if required.
 - **assets** Native Assets on blockchain. 
 
 Endpoint providers will be listed in the "Popular" tab of the staking.

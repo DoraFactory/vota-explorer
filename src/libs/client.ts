@@ -1,3 +1,5 @@
+import { readAccountPage } from './accountSnapshot';
+import { readAccountPages } from './accountPages';
 import { fetchData } from "@/libs";
 import { DEFAULT } from "@/libs";
 import {
@@ -12,20 +14,25 @@ import {
   withCustomRequest,
 } from "./registry";
 import { PageRequest, type Coin } from "@/types";
+import { readIbcDenom } from "./ibcDenom";
 
 export class BaseRestClient<R extends AbstractRegistry> {
   endpoint: string;
   registry: R;
-  constructor(endpoint: string, registry: R) {
+  constructor(endpoint: string, registry: R, readonly snapshotHeight?: string) {
     this.endpoint = endpoint;
     this.registry = registry;
   }
-  async request<T>(request: Request<T>, args: Record<string, any>, query = "") {
+  async request<T>(request: Request<T>, args: Record<string, any>, query = "", signal?: AbortSignal) {
     let url = `${this.endpoint}${request.url}${query}`;
     Object.keys(args).forEach((k) => {
       url = url.replace(`{${k}}`, args[k] || "");
     });
-    return fetchData<T>(url, request.adapter);
+    if (this.snapshotHeight) {
+      const page = await readAccountPage(this.endpoint, url.slice(this.endpoint.length), this.snapshotHeight);
+      return request.adapter(page.data);
+    }
+    return fetchData<T>(url, request.adapter, signal);
   }
 }
 
@@ -72,12 +79,19 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
   async getAuthAccount(address: string) {
     return this.request(this.registry.auth_account_address, { address });
   }
+  // Pin every page on a dedicated read client. The shared client used by
+  // transaction forms must never inherit this height.
+  async accountSnapshot() {
+    const { height } = await readAccountPage(this.endpoint, '/cosmos/staking/v1beta1/params');
+    return new CosmosRestClient(this.endpoint, this.registry, height);
+  }
+
   // Bank Module
   async getBankParams() {
     return this.request(this.registry.bank_params, {});
   }
   async getBankBalances(address: string) {
-    return this.request(this.registry.bank_balances_address, { address });
+    return readAccountPages('balances', query => this.request(this.registry.bank_balances_address, { address }, query));
   }
   async getBankDenomMetadata() {
     return this.request(this.registry.bank_denoms_metadata, {});
@@ -186,7 +200,7 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
   }
   // staking
   async getStakingDelegations(delegator_addr: string) {
-    return this.request(this.registry.staking_deletations, { delegator_addr });
+    return readAccountPages('delegation_responses', query => this.request(this.registry.staking_deletations, { delegator_addr }, query));
   }
   async getStakingDelegatorRedelegations(delegator_addr: string) {
     return this.request(this.registry.staking_delegator_redelegations, {
@@ -194,9 +208,8 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
     });
   }
   async getStakingDelegatorUnbonding(delegator_addr: string) {
-    return this.request(this.registry.staking_delegator_unbonding_delegations, {
-      delegator_addr,
-    });
+    return readAccountPages('unbonding_responses', query =>
+      this.request(this.registry.staking_delegator_unbonding_delegations, { delegator_addr }, query));
   }
   async getStakingDelegatorValidators(delegator_addr: string) {
     return this.request(this.registry.staking_delegator_validators, {
@@ -217,10 +230,11 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
       validator_addr,
     });
   }
-  async getStakingValidatorsDelegations(validator_addr: string) {
-    return this.request(this.registry.staking_validators_delegations, {
-      validator_addr,
-    });
+  async getStakingValidatorsDelegations(validator_addr: string, page?: { limit: number; key?: string }) {
+    const query = new URLSearchParams();
+    if (page) query.set("pagination.limit", String(page.limit));
+    if (page?.key) query.set("pagination.key", page.key);
+    return this.request(this.registry.staking_validators_delegations, { validator_addr }, page ? `?${query}` : "");
   }
   async getStakingValidatorsDelegationsDelegator(
     validator_addr: string,
@@ -246,10 +260,10 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
     return this.request(this.registry.base_tendermint_abci_query, {});
   }
   async getBaseBlockLatest() {
-    return this.request(this.registry.base_tendermint_block_latest, {});
+    return this.request(this.registry.base_tendermint_block_latest, {}, "", AbortSignal.timeout(12000));
   }
-  async getBaseBlockAt(height: string | number) {
-    return this.request(this.registry.base_tendermint_block_height, { height });
+  async getBaseBlockAt(height: string | number, signal?: AbortSignal) {
+    return this.request(this.registry.base_tendermint_block_height, { height }, "", signal);
   }
   async getBaseNodeInfo() {
     return this.request(this.registry.base_tendermint_node_info, {});
@@ -310,8 +324,11 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
 
   // ibc
   async getIBCAppTransferDenom(hash: string) {
-    return this.request(this.registry.ibc_app_transfer_denom_traces_hash, {
-      hash,
+    return readIbcDenom(hash, route => {
+      const request = route === 'denoms'
+        ? this.registry.ibc_app_transfer_denoms_hash
+        : this.registry.ibc_app_transfer_denom_traces_hash;
+      return this.request(request, { hash }, '', AbortSignal.timeout(10000));
     });
   }
   async getIBCConnections(page?: PageRequest) {

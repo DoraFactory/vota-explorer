@@ -1,14 +1,19 @@
 {
-  "description": "Source built twice with committed npm lock, Node 22.23.2 / npm 10.9.8",
+  "description": "Pinned development review snapshot: signer onboarding and transaction audit fixes; not a production release.",
   "source_repository": "https://github.com/DoraFactory/ping-widget",
-  "source_commit": "66bca0dfdd0f92442e1b20e391e15170d1cc65cc",
   "lock_sha256": "f0d0236b2d7304dc0f46d532488ef9be4b36ec5848246380925e64ab6a19b3c1",
   "files": {
-    "main-abd4794b.js": "bcecec4b0d11820145e3947fa58f073b80c5632cd7d3f5b1e2f25c7f348ee3a2",
-    "query.lcd-474c1ffa.js": "1feff3e51c0b5062dd5084863865047b02b710a4a76e286c00a2177bfbd926e2",
-    "query.rpc.Query-b28bb149.js": "5c98a93c0a0254aec74eed54af1b304292897ca70ea8809e76a2b2cfa51ad50a",
-    "tx.rpc.msg-bff30362.js": "257c814ee16b32c8435353d89472dedc8551372422184116dccbad5543ce69a3",
-    "widget.js": "02622515f386994036de52e4673a158defbcb479e5f2460d3593b7224288e4ad",
-    "widget.umd.cjs": "747b3c9025402941b7e3ccb5ec3d33c5262148e8481b3008586e43948b7e5504"
-  }
+    "main-907f5824.js": "65d5d1dec82647e457438c5962ffa972dc37a845d4549c2a5e08e5e253914f20",
+    "query.lcd-f9b34fdf.js": "3e0115eef89acb10821b9124fe5431511b7e1be29bfca23a660226798e4ffd69",
+    "query.rpc.Query-1badfdb6.js": "6b447e2d610b902ec1cdd1e2ef18a08c0d0d95fe64e79682315db50923ab05e8",
+    "tx.rpc.msg-2a2186c1.js": "c6107a3d98990257dd9bcf335933f53a6f7b61faa307b4b4cb18a3c6304b86f9",
+    "widget.js": "5a4522040af12b3dcd9902ca9279bddc7c27bc715257c6a9000b7f10811a52df",
+    "widget.umd.cjs": "b3a204f90241afcca065b6581f968f90a8e1acc520610478cd38373f878be202"
+  },
+  "build_environment": {
+    "node": "24.14.1",
+    "npm": "11.11.0",
+    "platform": "linux-x64"
+  },
+  "source_commit": "3b24b9f01b60f67a28abd4cd96bb8f348a7680fd"
 }

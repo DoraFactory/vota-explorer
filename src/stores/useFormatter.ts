@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { useBlockchain } from './useBlockchain';
+import { displayCoin } from '@/libs/coinDisplay';
 import numeral from 'numeral';
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
@@ -107,11 +108,11 @@ export const useFormatter = defineStore('formatter', {
       }
       return n!==0 ? n +" DORA": ""
     },
-    tokenValue(token?: Coin) {
-      if(token) {
-        return numeral(this.tokenValueNumber(token)).format("0,0.[00]")
-      }
-      return ""
+    dollarValue(token?: Coin) {
+      if (!token || !this.price(token.denom)) return '—';
+      const value = this.tokenValueNumber(token);
+      if (value > 0 && value < 0.01) return '<$0.01';
+      return '$' + value.toLocaleString('en-US', { maximumFractionDigits: 2 });
     },
     specialDenom(denom: string) {
       switch(true) {
@@ -215,43 +216,12 @@ export const useFormatter = defineStore('formatter', {
       fmt = '0,0.[0]',
       mode = 'local'
     ): string {
-      if (token && token.amount && token?.denom) {
-        let amount = Number(token.amount);
-        let denom = token.denom;
-
-        if (denom && denom.startsWith('ibc/')) {
-          let ibcDenom = this.ibcDenoms[denom.replace('ibc/', '')];
-          if (ibcDenom) {
-            denom = ibcDenom.base_denom;
-          }
-        }
-
-        const conf = mode === 'local'? this.blockchain.current?.assets?.find(
-          // @ts-ignore
-          (x) => x.base === token.denom || x.base.denom === token.denom
-        ): this.findGlobalAssetConfig(token.denom)
-
-        if (conf) {
-          let unit = { exponent: 6, denom: '' };
-          // find the max exponent for display
-          conf.denom_units.forEach((x) => {
-            if (x.exponent >= unit.exponent) {
-              unit = x;
-            } 
-          });
-          // hack for small assets, {exponent:0, denom: 'peaka'}
-          let amt_log = amount < 10 ? 0 : Math.floor(Math.log10(amount));
-          let show_min = amt_log > 1 && amt_log < unit.exponent-3;
-          if (unit && unit.exponent > 0) {
-            amount = show_min ? amount : amount / Math.pow(10, unit.exponent || 6);
-            denom = show_min ? 'peaka' : unit.denom.toUpperCase();
-          }
-        }
-        return `${numeral(amount).format(fmt)} ${
-          withDenom ? denom.substring(0, 10) : ''
-        }`;
-      }
-      return '-';
+      if (!token?.denom || token.amount == null) return '—';
+      const base = this.ibcDenoms[token.denom.replace(/^ibc\//, '')]?.base_denom || token.denom;
+      const asset = mode === 'local' ? this.blockchain.current?.assets?.find(x => x.base === token.denom)
+        : this.findGlobalAssetConfig(token.denom);
+      const unit = asset?.denom_units.find(x => x.denom.toLowerCase() === asset.display.toLowerCase());
+      return displayCoin(token.amount, base, asset?.symbol || base, unit?.exponent || 0, withDenom, fmt);
     },
     formatTokens(
       tokens?: { denom: string; amount: string }[],

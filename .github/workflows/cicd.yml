@@ -1,53 +1,123 @@
 name: Vota Explorer CI
 on:
   push:
-    branches: [master, dev]
+    branches: [master, dev, feat/local-pqcauth-integration, feat/pqcauth-slh-dsa-sha2-128s]
+  workflow_dispatch:
   pull_request:
-    branches: [master, dev]
+    branches: [master, dev, feat/local-pqcauth-integration, feat/pqcauth-slh-dsa-sha2-128s]
 permissions:
   contents: read
 concurrency:
   group: explorer-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.23.2'
-      - name: Read reviewed widget revision
-        run: node -e 'const m=require("./widget-manifest.json"); require("fs").appendFileSync(process.env.GITHUB_ENV, "WIDGET_COMMIT="+m.source_commit+"\n")'
+          node-version: '24.14.1'
+      - name: Read reviewed dependency revisions
+        run: |
+          WIDGET_COMMIT=$(node scripts/verify-reviewed-source.cjs widget-manifest.json)
+          PQCAUTH_COMMIT=$(node scripts/verify-reviewed-source.cjs pqcauth-manifest.json)
+          echo "WIDGET_COMMIT=$WIDGET_COMMIT" >> "$GITHUB_ENV"
+          echo "PQCAUTH_COMMIT=$PQCAUTH_COMMIT" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           repository: DoraFactory/ping-widget
           ref: ${{ env.WIDGET_COMMIT }}
           path: .reviewed-widget
+          persist-credentials: false
       - name: Build reviewed widget
         working-directory: .reviewed-widget
         run: |
-          node -e 'const fs=require("fs"),c=require("crypto"),m=require("../widget-manifest.json"); if(c.createHash("sha256").update(fs.readFileSync("package-lock.json")).digest("hex")!==m.lock_sha256)process.exit(1)'
-          # The polyfill embeds __dirname in the bundle. Match the reviewed
-          # container image and /work path, as well as the committed npm lock.
-          docker run --rm --cpus 2 --memory 6g \
-            -v "$PWD:/work" -w /work \
-            node@sha256:7725a5c2c83eed1d36258c66efae14b1ceccd021db9ed1d9559d3335ed3d68ed \
-            sh -c 'npm ci && npm run build'
-      - uses: actions/setup-node@v4
+          node ../scripts/verify-reviewed-source.cjs ../widget-manifest.json .
+          npm ci
+          npm test
+          npm run build
+      - uses: actions/checkout@v4
         with:
-          node-version: '24'
+          repository: DoraFactory/pqcauth-client
+          ref: ${{ env.PQCAUTH_COMMIT }}
+          path: .reviewed-pqcauth
+          persist-credentials: false
+      - name: Build and check reviewed PQCAuth client
+        working-directory: .reviewed-pqcauth
+        run: |
+          node ../scripts/verify-reviewed-source.cjs ../pqcauth-manifest.json .
+          npm ci --ignore-scripts
+          npm run check
       - name: Install dependencies
         run: |
           npm install --global yarn@1.22.22
           yarn install --frozen-lockfile
-      - name: Build target network with verified widget
+      - name: Test and build with both verified dependencies
         env:
           TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
           VOTA_WIDGET_DIST: ${{ github.workspace }}/.reviewed-widget/dist
+          PQCAUTH_DIST: ${{ github.workspace }}/.reviewed-pqcauth/apps/portal/dist
         run: |
+          yarn prepare-assets
+          node --test tests/*.test.cjs
+          npm run type-check
           case "$TARGET_BRANCH" in
-            master) yarn build ;;
-            dev) yarn dev-build ;;
+            master) yarn bundle ;;
+            dev|feat/local-pqcauth-integration|feat/pqcauth-slh-dsa-sha2-128s)
+              yarn bundle-test
+              printf '{"commit":"%s"}\n' "$GITHUB_SHA" > dist/release.json
+              ;;
             *) echo "Unsupported target branch" >&2; exit 1 ;;
           esac
+      - name: Compare checked-in SDK with reviewed build and package testnet
+        if: (github.base_ref || github.ref_name) == 'dev'
+        run: |
+          cmp vendor/pqcauth/explorer.js .reviewed-pqcauth/apps/portal/dist/explorer.js
+          cmp vendor/pqcauth/explorer.d.ts .reviewed-pqcauth/apps/portal/dist/explorer.d.ts
+          node scripts/package-testnet.cjs
+      - name: Archive the checked testnet Explorer for deployment comparison
+        if: github.event_name == 'push' && !github.event.deleted && github.ref_name != 'master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vota-explorer-testnet-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+        with:
+          name: explorer-testnet-${{ github.sha }}
+          path: .vercel/output/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  deploy-testnet:
+    if: github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: publish-vota-explorer-testnet
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: team_ZlZUSftPr60QywKCWBYKGqib
+      VERCEL_PROJECT_ID: prj_DPQdUKTcjnaR4Bxu3oOTY0oX8VJD
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: explorer-testnet-${{ github.sha }}
+          path: .vercel/output
+      - run: npm install --global vercel@59.25.0
+      - name: Stage, verify and promote this revision
+        env:
+          VERCEL_TESTNET_TOKEN: ${{ secrets.VERCEL_TESTNET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-testnet.sh

@@ -161,6 +161,10 @@ export const DEFAULT: RequestRegistry = {
     url: "/ibc/apps/transfer/v1/denom_traces",
     adapter,
   },
+  ibc_app_transfer_denoms_hash: {
+    url: "/ibc/apps/transfer/v1/denoms/{hash}",
+    adapter,
+  },
   ibc_app_transfer_denom_traces_hash: {
     url: "/ibc/apps/transfer/v1/denom_traces/{hash}",
     adapter,

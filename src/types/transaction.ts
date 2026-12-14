@@ -63,6 +63,7 @@ export interface TxResponse {
 }
 
 export interface PaginatedTxs extends PaginatedResponse {
+    total?: string;
     txs: Tx[]
     tx_responses: TxResponse[]
 }
