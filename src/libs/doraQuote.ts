@@ -54,7 +54,7 @@ type CoinInfo = {
   };
 };
 
-// Mainnet also loads market details for its chart. Use the aggregate, never a pair's base price.
+// Use the freshest aggregate quote, never a trading pair’s base price.
 export function newestQuote(cached: DoraQuote | undefined, info: CoinInfo, now: number) {
   const valid = currentQuote(cached, now);
   const market = info.market_data;
