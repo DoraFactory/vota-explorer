@@ -88,10 +88,13 @@ export default defineConfig(({ mode }) => ({
     }),
     vueJsx(),
     Pages({
-      // A cold navigation otherwise waits for each tab's JS and CSS before
-      // Vue Router can change the active tab. Keep detail pages lazy.
-      importMode: file => /\/modules\/\[chain\]\/(?:block\/|staking\/|gov\/|supply\/)?index\.vue$/.test(file)
-        ? 'sync' : 'async',
+      // Keep frequent list-to-detail navigation available even if a deployment
+      // replaces the lazy chunks while an Explorer tab is open.
+      importMode: file => {
+        const list = /\/modules\/\[chain\]\/(?:block\/|staking\/|gov\/|supply\/)?index\.vue$/;
+        const detail = /\/modules\/\[chain\]\/(?:block\/\[height\]|tx\/\[hash\])\.vue$/;
+        return list.test(file) || detail.test(file) ? 'sync' : 'async';
+      },
       dirs: ['./src/modules', './src/pages'],
       exclude: ['**/*.ts'], // only load .vue as modules
     }),

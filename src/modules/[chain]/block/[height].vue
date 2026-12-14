@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
+import BlockTabs from '@/components/explorer/BlockTabs.vue';
 import Glyph from '@/components/explorer/Glyph.vue';
 import TxsElement from '@/components/dynamic/TxsElement.vue';
 import DynamicComponent from '@/components/dynamic/DynamicComponent.vue';
@@ -61,6 +62,7 @@ function updateTarget() {
 }
 </script>
 <template>
+  <BlockTabs v-if="isFutureBlock" :chain="chain" active="future" />
   <div v-if="failed || !latest || (!isFutureBlock && !current.block)" class="v-card block-message" role="status">
     <Glyph name="cube" />
     {{ $t(failed ? 'block.unavailable' : 'explorer.empty') }}

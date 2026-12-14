@@ -1,14 +1,16 @@
 <script lang="ts" setup>
-import { ref, shallowRef, watch, onMounted, onUnmounted } from 'vue';
+import { computed, ref, shallowRef, watch, onMounted, onUnmounted } from 'vue';
 import { recentTransactions, type RecentTransaction } from '@/libs/recentTransactions';
 import BlockFeed from '@/components/explorer/BlockFeed.vue';
-import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
+import { useRoute } from 'vue-router';
+import BlockTabs from '@/components/explorer/BlockTabs.vue';
 import Glyph from '@/components/explorer/Glyph.vue';
 import { useBlockFeed } from '@/components/explorer/useBlockFeed';
 import { useBaseStore, useBlockchain, useFormatter } from '@/stores';
 
 defineProps(['chain']);
-const tab = ref('blocks');
+const route = useRoute();
+const tab = computed(() => route.query.tab === 'transactions' ? 'transactions' : 'blocks');
 const base = useBaseStore();
 const format = useFormatter();
 const network = useBlockchain();
@@ -78,24 +80,17 @@ watch([tab, () => network.chainName, () => network.current?.endpoints?.rpc?.[0]?
     clearInterval(timer);
     document.removeEventListener('visibilitychange', refresh);
   });
-});
+}, { immediate: true });
 </script>
 
 <template>
   <div>
-    <div ref="controls" class="block-controls">
-      <SegmentedControl :aria-label="$t('module.blocks')">
-        <button class="tab" :class="{ 'tab-active': tab === 'blocks' }"
-          :aria-pressed="tab === 'blocks'" @click="tab = 'blocks'">{{ $t('block.recent') }}</button>
-        <RouterLink class="tab" :to="`/${chain}/block/${Number(base.latest?.block?.header.height || 0) + 10000}`">
-          {{ $t('block.future') }}
-        </RouterLink>
-        <button class="tab" :class="{ 'tab-active': tab === 'transactions' }"
-          :aria-pressed="tab === 'transactions'" @click="tab = 'transactions'">{{ $t('account.transactions') }}</button>
-      </SegmentedControl>
-      <span class="interval" v-if="interval && tab === 'blocks'">
-        <Glyph name="activity" />{{ $t('block.average_block_time') }} <strong>{{ interval }}s</strong>
-      </span>
+    <div ref="controls">
+      <BlockTabs :chain="chain" :active="tab">
+        <span class="interval" v-if="interval && tab === 'blocks'">
+          <Glyph name="activity" />{{ $t('block.average_block_time') }} <strong>{{ interval }}s</strong>
+        </span>
+      </BlockTabs>
     </div>
 
     <section v-show="tab === 'blocks'" class="v-card overflow-hidden">
@@ -140,8 +135,7 @@ watch([tab, () => network.chainName, () => network.current?.endpoints?.rpc?.[0]?
 </template>
 
 <style scoped>
-.block-controls, .interval, .tx-caption { display:flex; align-items:center; }
-.block-controls { justify-content:space-between; gap:12px; margin-bottom:18px; }
+.interval, .tx-caption { display:flex; align-items:center; }
 .interval, .tx-caption { color:var(--text-secondary); font-size:13px; font-weight:500; gap:9px; }
 .interval svg { color:var(--green); }
 .interval strong { color:var(--text-main); font-size:16px; font-variant-numeric:tabular-nums; }
