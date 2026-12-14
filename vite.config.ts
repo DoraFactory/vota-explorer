@@ -1,3 +1,4 @@
+import { socialMeta } from './scripts/social-meta';
 import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig } from 'vite';
@@ -27,6 +28,7 @@ export default defineConfig(({ mode }) => ({
           tag: 'link',
           attrs: { rel: 'preconnect', href: `https://${network}-${service}.dorafactory.org`, crossorigin: 'anonymous' },
         }));
+        tags.push(...socialMeta(mode === 'production'));
         if (widget) tags.push({ tag: 'link', attrs: { rel: 'modulepreload', href: '/widget/' + widget } });
         if (mode === 'dev') tags.push({
           tag: 'script',
