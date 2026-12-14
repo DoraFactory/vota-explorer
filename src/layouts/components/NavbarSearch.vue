@@ -5,7 +5,7 @@ import { useBlockchain } from '@/stores';
 import { decodeAddress } from '@/libs/address';
 import Glyph from '@/components/explorer/Glyph.vue';
 import { useMediaQuery } from '@vueuse/core';
-const small = useMediaQuery('(max-width: 760px)');
+const compactHero = useMediaQuery('(max-width: 960px)');
 const props = defineProps<{ inline?: boolean; hero?: boolean }>();
 const router = useRouter();
 const chain = useBlockchain();
@@ -54,7 +54,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut));
     :class="inline ? 'v-inline-search' : 'v-search-dialog'" @click.self="dialog?.close()">
     <form class="v-search" role="search" @submit.prevent="confirm">
       <Glyph name="search" />
-      <input ref="field" v-model="query" :aria-label="$t('explorer.searchFor')" :placeholder="$t(hero && !small ? 'explorer.searchFor' : 'explorer.searchShort')"
+      <input ref="field" v-model="query" :aria-label="$t('explorer.searchFor')" :placeholder="$t(hero && !compactHero ? 'explorer.searchFor' : 'explorer.searchShort')"
         autocomplete="off" spellcheck="false" :aria-invalid="invalid" @input="invalid = false">
       <kbd v-if="!query">/</kbd>
       <button v-if="hero || query" :aria-label="$t('explorer.search')"><Glyph name="arrow" /></button>

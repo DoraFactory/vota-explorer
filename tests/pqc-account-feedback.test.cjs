@@ -4,21 +4,36 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/modules/[chain]/pqcauth/index.vue','utf8').split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-const code = ts.transpileModule(source + '\nexports.page={status,loading,refresh,waitingWindow,unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,checkPlugin,connect,pluginState,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function fixture({rotateFor,detect=async()=>true,connect=async()=>({owner:'owner'})}={}) {
+const code = ts.transpileModule(source + '\nexports.page={status,loading,refresh,waitingWindow,unresolved,checkArchived,historyResult,snapshot,pending,recovering,blocksLeft,canCancel,manage,wrongRotationOwner,startProtection,connect,connectionState,connectionMessage,connectionError};',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+function fixture({rotateFor,connect=async()=>({owner:'owner'})}={}) {
   let unmount,watchSnapshot,timer;const calls=[],wallet={currentAddress:'owner',connectedWallet:{wallet:'Keplr'}};
   const context={exports:{},computed:fn=>({get value(){return fn();}}),ref:value=>({value}),watch(source,cb){if(typeof source!=='function')watchSnapshot=cb;},document:{hidden:false},setTimeout(fn){timer=fn;},clearTimeout(){timer=null;},onUnmounted:fn=>{unmount=fn;},nextTick:async()=>{},
     useRoute:()=>({query:{rotateFor}}),useI18n:()=>({locale:{value:'en'}}),useWalletStore:()=>wallet,useBlockchain:()=>({chainName:'doravotatestnet'}),useTxDialog:()=>({}),
     pqc:{busy:false,revision:0,receipt:null},getPqc:()=>assert.fail('Unexpected account refresh'),runPqc:()=>assert.fail('No transaction UI for detection or connection'),
-    checkPqcSigner:()=>{calls.push('ping');return detect();},signerErrorText:message=>message,connectPqc:(owner,guard,onStage)=>{calls.push(['connect',owner]);return connect(owner,guard,onStage);}};
+    signerErrorText:message=>message,connectPqc:(owner,guard,onStage)=>{calls.push(['connect',owner]);return connect(owner,guard,onStage);}};
   vm.runInNewContext(code,context);return {page:context.exports.page,calls,wallet,context,watchSnapshot,poll:()=>timer(),unmount:()=>unmount()};
 }
-test('page detects the plugin without an account and exposes success or failure inline',async()=>{
-  for(const fail of [false,true]){
-    const f=fixture({detect:async()=>{if(fail)throw Error('unavailable');return true;}});f.wallet.currentAddress='';
-    await f.page.checkPlugin();assert.equal(f.page.pluginState.value,fail?'error':'ready');assert.deepEqual(f.calls,['ping']);
-    assert.equal(f.page.connectionState.value,'idle');
+test('the first click only connects, a separate click registers or re-enables', async () => {
+  for (const kind of ['register', 'enable']) {
+    const {page,context,calls} = fixture();
+    page.snapshot.value = {params:{}, policy: kind === 'enable' ? {policy:{self_enforced:false}} : null};
+    await page.startProtection();
+    assert.deepEqual(calls, [['connect','owner']]);
+    assert.equal(page.connectionState.value,'connected');
+    context.runPqc = fn => fn({manage: action => {calls.push(action); context.pqc.revision++;}});
+    await page.startProtection();
+    assert.equal(calls[1], kind);
   }
+});
+test('failed connection leaves the same action available for retry, pending blocks it', async () => {
+  const {page,calls} = fixture({connect:async()=>{throw Error('PQC Signer is unavailable');}});
+  page.snapshot.value = {params:{}};
+  await page.startProtection();
+  assert.match(page.connectionMessage.value,/not detected/);
+  await page.startProtection();
+  page.pending.value = {txhash:'A'.repeat(64)};
+  await page.startProtection();
+  assert.equal(calls.length,2);
 });
 test('page explains wallet reading before awaiting connection and reports success inline',async()=>{
   let release;const f=fixture({connect:()=>new Promise(resolve=>{release=resolve;})});
@@ -32,12 +47,15 @@ test('connection mismatch is inline and never described as a transaction failure
   await f.page.connect();assert.equal(f.page.connectionState.value,'error');assert.match(f.page.connectionMessage.value,/Reconnect the matching Keplr software account/);
   assert.doesNotMatch(f.page.connectionMessage.value,/hash|transaction failed/i);
 });
-test('unmounted page ignores late detection and account connection results',async()=>{
-  let detect,connect;const f=fixture({detect:()=>new Promise(r=>{detect=r;}),connect:()=>new Promise(r=>{connect=r;})});
-  const a=f.page.checkPlugin(),b=f.page.connect();f.unmount();detect(true);connect({owner:'owner'});await Promise.all([a,b]);
-  assert.notEqual(f.page.pluginState.value,'ready');assert.notEqual(f.page.connectionState.value,'connected');
+test('unmounted page ignores late account connection results',async()=>{
+  let resolve;
+  const f=fixture({connect:()=>new Promise(r=>{resolve=r;})});
+  const pending=f.page.connect();
+  f.unmount();
+  resolve({owner:'owner'});
+  await pending;
+  assert.notEqual(f.page.connectionState.value,'connected');
 });
-
 test('rotation link never starts a transaction for a different selected wallet',async()=>{
   const f=fixture({rotateFor:'another-owner'});
   assert.equal(f.page.wrongRotationOwner.value,true);
@@ -122,8 +140,9 @@ test('an expired transaction permits only cancellation after the SDK checks its 
 });
 
 test('older protocol-compatible builds get a specific upgrade prompt',async()=>{
-  const {page}=fixture({detect:async()=>false});await page.checkPlugin();
-  assert.equal(page.pluginState.value,'update');
+  const {page}=fixture({connect:async()=>{throw Object.assign(Error(),{code:'SIGNER_UPDATE_REQUIRED'});}});
+  await page.connect();
+  assert.match(page.connectionMessage.value,/Update PQC Signer/);
 });
 test('checking an archived receipt preserves the current transaction and respects account changes',async()=>{
   const {page,context,wallet}=fixture(),hash='A'.repeat(64);

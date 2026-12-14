@@ -6,34 +6,12 @@
   src: url('./assets/fonts/Inter-Variable.woff2') format('woff2');
 }
 
-:root, html.light {
-  --bg: #f5f6f9;
+:root, html.dark {
+  color-scheme: dark;
   --ease: cubic-bezier(.2,.8,.2,1);
-  --highlight: #ffffffeb;
-  --track: #e9ebf0;
-  --selected: #fff;
   --button-face: linear-gradient(175deg, #ffae67, #ff8734 85%);
-  --button-shadow: inset 0 1px 0 #ffffff66, 0 2px 6px #b54a001f;
-  --surface: #fff;
-  --raised: #f2f3f6;
-  --stroke: #e4e6ea;
-  --line: #eceef2;
-  --text-main: #18191f;
-  --text-secondary: #606676;
-  --muted: #656b7b;
-  --bg-active: #f6f7f9;
-  --accent: #b94703;
-  --bright: #fc802b;
-  --soft: #fff0e3;
-  --green: #077452;
-  --violet-ink: #6644c0;
-  --danger-ink: #af2437;
-  --shadow: inset 0 1px 0 var(--highlight), 0 2px 4px #18284504, 0 8px 26px #18284506;
-  --bar: rgba(255,255,255,.94);
   --pqc-dialog-bg: var(--surface);
   --pqc-dialog-text: var(--text-main);
-}
-html.dark, html[data-theme=dark] {
   --bg: #0b0c0f;
   --highlight: #ffffff0d;
   --track: #121317;
@@ -80,7 +58,6 @@ html,body,#app,.v-shell { background:var(--bg); color:var(--text-main); }
   transform-origin:left; animation:route-load 3s ease-out both;
 }
 @keyframes route-load { from { transform:scaleX(.06); } to { transform:scaleX(.92); } }
-.v-signer-mark { width:20px; height:20px; border-radius:6px; flex:none; }
 .v-more.current .v-trigger,.v-nav>a:hover,.v-nav>a.current { color:var(--text-main); }
 .v-nav>a::after {
   content:''; position:absolute; bottom:-1px; left:10%; width:80%; height:3px; border-radius:6px;
@@ -282,7 +259,6 @@ html,body,#app,.v-shell { background:var(--bg); color:var(--text-main); }
   .v-wallet span, .v-connected span { display:none; }
 }
 
-html.light .v-hero:after { opacity:.15; }
 
 /* The wallet selector is rendered outside the page by the shared wallet widget. */
 #PingConnectWallet + .modal { background:rgba(5,6,9,.62); backdrop-filter:blur(8px); }

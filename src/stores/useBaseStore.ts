@@ -15,9 +15,7 @@ export const useBaseStore = defineStore('baseStore', {
             previewHeight: 0,
             blockStatus: 'loading' as 'loading' | 'live' | 'delayed' | 'unavailable',
             blockRequest: 0,
-            theme: (window.localStorage.getItem('theme') || 'dark') as
-                | 'light'
-                | 'dark',
+            theme: 'dark' as const,
         };
     },
     getters: {

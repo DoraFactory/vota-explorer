@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { newestQuote, fetchDoraQuote, type DoraQuote } from '@/libs/doraQuote';
+import DoraTrend from './DoraTrend.vue';
 import Glyph from './Glyph.vue';
 import { useIndexModule } from '@/modules/[chain]/indexStore';
 
@@ -47,39 +48,42 @@ onUnmounted(() => {
 
 <template>
   <div class="dora-price">
-    <div class="pair">
-      <img src="../../assets/logo.svg" alt="" width="34" height="34" />
-      <strong>DORA <span>/ USD</span></strong>
-      <span class="reference">{{ $t('market.reference') }}</span>
-    </div>
-    <div v-if="quote" class="quote">
-      <strong>{{ usd.format(quote.usd) }}</strong>
-      <span v-if="change != null && Number.isFinite(change)" class="change" :class="{ negative: change < 0 }">
-        {{ percent.format(change) }}% · 24h
+    <div class="spot">
+      <div class="pair">
+        <img src="../../assets/logo.svg" alt="" width="34" height="34" />
+        <strong>DORA <span>/ USD</span></strong>
+        <span class="reference">{{ $t('market.reference') }}</span>
+      </div>
+      <div v-if="quote" class="quote">
+        <strong>{{ usd.format(quote.usd) }}</strong>
+        <span v-if="change != null && Number.isFinite(change)" class="change" :class="{ negative: change < 0 }">
+          {{ percent.format(change) }}% · 24h
+        </span>
+      </div>
+      <span v-else class="unavailable" role="status">
+        {{ $t(loading ? 'market.loading' : 'market.unavailable') }}
+        <button v-if="!loading" class="retry" @click="refresh(true)">
+          <Glyph name="refresh" />{{ $t('market.retry') }}
+        </button>
       </span>
+      <div v-if="quote" class="source">
+        <span v-if="delayed" class="delayed">{{ $t('market.delayed') }}</span>
+        <time :datetime="clock.toISOString()" :title="clock.toLocaleString()"
+          >{{ clock.toISOString().slice(11, 16) }} UTC</time
+        >
+        <a
+          :href="
+            quote.source === 'CoinGecko'
+              ? 'https://www.coingecko.com/en/coins/dora-factory'
+              : 'https://coins.llama.fi/prices/current/coingecko:dora-factory-2'
+          "
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ quote.source }}<Glyph name="external"
+        /></a>
+      </div>
     </div>
-    <span v-else class="unavailable" role="status">
-      {{ $t(loading ? 'market.loading' : 'market.unavailable') }}
-      <button v-if="!loading" class="retry" @click="refresh(true)">
-        <Glyph name="refresh" />{{ $t('market.retry') }}
-      </button>
-    </span>
-    <div v-if="quote" class="source">
-      <span v-if="delayed" class="delayed">{{ $t('market.delayed') }}</span>
-      <time :datetime="clock.toISOString()" :title="clock.toLocaleString()"
-        >{{ clock.toISOString().slice(11, 16) }} UTC</time
-      >
-      <a
-        :href="
-          quote.source === 'CoinGecko'
-            ? 'https://www.coingecko.com/en/coins/dora-factory'
-            : 'https://coins.llama.fi/prices/current/coingecko:dora-factory-2'
-        "
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ quote.source }}<Glyph name="external"
-      /></a>
-    </div>
+    <DoraTrend :usd="usd" :percent="percent" />
   </div>
 </template>
 <style scoped>
@@ -97,11 +101,14 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--line);
   padding: 17px 0;
   margin: 0 clamp(22px, 2.4vw, 40px) 25px;
-  gap: 12px 24px;
+  display:grid;
+  grid-template-columns: minmax(270px, 30%) minmax(0, 1fr);
+  gap: 18px 32px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
+.spot { display:grid; gap:9px; }
 .unavailable, .retry {
   display: inline-flex;
   align-items: center;
@@ -137,7 +144,7 @@ strong span {
   background: var(--raised);
 }
 .quote strong {
-  font-size: 23px;
+  font-size: clamp(24px, 2.2vw, 32px);
   letter-spacing: -0.03em;
 }
 .change {
@@ -148,7 +155,6 @@ strong span {
   color: var(--danger-ink);
 }
 .source {
-  margin-left: auto;
   font-size: 12px;
 }
 .source a {
@@ -175,7 +181,8 @@ strong span {
   .dora-price {
     margin: 0 16px 18px;
     padding: 15px 0;
-    justify-content: space-between;
+    grid-template-columns:minmax(0,1fr);
+    gap: 16px;
   }
   .pair img {
     width: 26px;

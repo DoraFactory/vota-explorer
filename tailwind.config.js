@@ -21,13 +21,6 @@ module.exports = {
   daisyui: {
     themes: [
       {
-        light: {
-          ...require('daisyui/src/theming/themes')['[data-theme=light]'],
-          // primary: '#666cff',
-          primary: '#ff791e',
-        },
-      },
-      {
         dark: {
           ...require('daisyui/src/theming/themes')['[data-theme=dark]'],
           // primary: '#666cff',

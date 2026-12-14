@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { useBankStore, useBaseStore, useBlockchain, useFormatter, useMintStore, useStakingStore } from '@/stores';
 import DoraPrice from './DoraPrice.vue';
 import Glyph from './Glyph.vue';
-import Horizon from './Horizon.vue';
 import BlockFeed from './BlockFeed.vue';
 import NavbarSearch from '@/layouts/components/NavbarSearch.vue';
 import { useBlockFeed } from './useBlockFeed';
@@ -34,7 +33,7 @@ const metrics = computed(() => {
 </script>
 <template>
   <div class="v-hero">
-    <Horizon />
+    <img class="block-art" src="@/assets/dora-block.webp" alt="" fetchpriority="high" />
     <div class="hero-copy">
       <h1>Dora Vota <span>{{ $t('explorer.title') }}</span></h1>
       <NavbarSearch inline hero />
@@ -83,8 +82,18 @@ const metrics = computed(() => {
   </div>
 </template>
 <style scoped>
-.v-hero { position:relative; isolation:isolate; display:flex; align-items:center; min-height:300px; margin:-36px calc(50% - 50vw) -48px; padding:0 max(calc((100vw - 1280px)/2),56px) 36px; background:#101116; overflow:hidden; }
-.v-hero:after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 65%,#0c0d10); pointer-events:none; }
+.v-hero { position:relative; isolation:isolate; display:flex; align-items:center; min-height:300px; margin:-36px calc(50% - 50vw) -48px; padding:0 max(calc((100vw - 1280px)/2),56px) 36px; background:#0b0c0f; overflow:hidden; }
+.block-art {
+  position:absolute; right:max(0px,50% - 810px); top:0; width:810px; max-width:none;
+  pointer-events:none; mask-image:linear-gradient(to right,transparent,#000 22%,#000 85%,transparent 100%);
+}
+@media(max-width:1620px) {
+  .block-art { right:0; mask-image:linear-gradient(to right,transparent,#000 27%); }
+}
+@media(max-width:1350px) {
+  .block-art { right:calc(24vw - 330px); mask-image:linear-gradient(to right,transparent 15%,#000 48%); }
+}
+.v-hero:after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 78%,#0c0d10); pointer-events:none; }
 .hero-copy { position:relative; z-index:1; width:min(580px,54vw); color:white; }
 h1 { font-size:clamp(42px,3.8vw,60px); line-height:1.13; font-weight:770; letter-spacing:-.04em; margin-bottom:28px; }
 h1 span { color:#ff9647; }
@@ -114,12 +123,14 @@ h2 .v-dot { margin:0 0 4px 7px; }
 @media(max-width:1260px) { .v-hero { padding-inline:32px; } }
 @media(max-width:960px) {
   .v-dashboard { grid-template-columns:1fr; }
-  .hero-copy { width:min(560px,75vw); }
+  .hero-copy { width:56vw; }
   .v-metrics dd { font-size:24px; }
 }
 @media(max-width:760px) {
   .v-hero { padding:0 18px 25px; margin-top:-22px; margin-bottom:-20px; min-height:220px; }
+  .block-art { width:450px; right:calc(21vw - 184px); mask-image:linear-gradient(to right,transparent 24%,black 53%); }
   .hero-copy { width:100%; }
+  h1 span { display:block; }
   h1 { font-size:clamp(28px,8.6vw,40px); margin-bottom:20px; }
   .hero-copy :deep(.v-search) { font-size:13px; min-height:52px; gap:8px; padding:6px 6px 6px 12px; }
   .hero-copy :deep(.v-search button) { width:36px; height:36px; }

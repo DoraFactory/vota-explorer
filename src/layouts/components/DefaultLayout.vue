@@ -8,7 +8,6 @@ import { useBlockchain } from '@/stores';
 import Glyph from '@/components/explorer/Glyph.vue';
 import SectionMark from '@/components/explorer/SectionMark.vue';
 import Popover from '@/components/explorer/Popover.vue';
-import NavbarThemeSwitcher from './NavbarThemeSwitcher.vue';
 import NavbarSearch from './NavbarSearch.vue';
 import ChainProfile from './ChainProfile.vue';
 import NavBarI18n from './NavBarI18n.vue';
@@ -39,7 +38,7 @@ const small = useMediaQuery('(max-width: 760px)');
         <RouterLink class="v-brand" to="/" aria-label="Dora Vota"><img src="../../assets/logo.svg" alt="" width="34" height="34" />Dora Vota</RouterLink>
         <nav class="v-nav">
           <RouterLink v-for="item in main" :key="item.title" :class="{ current: selected(item) }" :to="item.to">
-            <img v-if="item.title === 'module.pqcauth'" class="v-signer-mark" src="../../assets/signer.png" alt="" width="20" height="20" />{{ $t(item.title) }}
+            {{ $t(item.title) }}
           </RouterLink>
           <Popover class="v-more" :class="{ current: more.some(selected) }" :label="$t('explorer.more')">
             <template #trigger>{{ $t('explorer.more') }}<Glyph name="down" /></template>
@@ -50,12 +49,11 @@ const small = useMediaQuery('(max-width: 760px)');
           <ChainProfile />
           <NavbarSearch v-if="!section || section.title === 'module.pqcauth'" />
           <NavBarI18n />
-          <NavbarThemeSwitcher />
           <NavBarWallet />
           <Popover class="v-mobile" :label="$t('explorer.menu')">
             <template #trigger="{ open }"><Glyph :name="open ? 'close' : 'menu'" /></template>
             <RouterLink v-for="item in [...main, ...more]" :class="{ current: selected(item) }" :key="item.title" :to="item.to">
-              <span class="inline-flex items-center gap-2"><img v-if="item.title === 'module.pqcauth'" class="v-signer-mark" src="../../assets/signer.png" alt="" width="20" height="20" />{{ $t(item.title) }}</span><Glyph name="right" />
+              <span>{{ $t(item.title) }}</span><Glyph name="right" />
             </RouterLink>
           </Popover>
         </div>

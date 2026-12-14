@@ -15,6 +15,7 @@ const router = createRouter({
   },
   routes: [
     ...setupLayouts(routes),
+    { path: '/:chain/uptime/customize', redirect: to => '/' + encodeURIComponent(String(to.params.chain)) + '/uptime' },
     { path: '/:chain/statesync', redirect: to => '/' + encodeURIComponent(String(to.params.chain)) },
     { path: '/wallet/portfolio', redirect: '/wallet/accounts' },
     {

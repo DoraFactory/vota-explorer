@@ -1,9 +1,7 @@
 <script lang="ts" setup>
-import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
 import { ref, watch, shallowReactive, computed, onUnmounted } from 'vue';
 import { fromHex, toBase64 } from '@cosmjs/encoding';
 import {
-  useFormatter,
   useStakingStore,
   useBaseStore,
   useBlockchain,
@@ -17,7 +15,6 @@ import { consensusPubkeyToHexAddress, valconsToBase64 } from '@/libs';
 defineProps(['chain']);
 
 const stakingStore = useStakingStore();
-const format = useFormatter();
 const baseStore = useBaseStore();
 const chainStore = useBlockchain();
 
@@ -139,22 +136,10 @@ onUnmounted(() => {
   clearInterval(refresh);
   history.abort();
 });
-
-const tab = ref('2');
-function changeTab(v: string) {
-  tab.value = v;
-}
 </script>
 
 <template>
   <div>
-    <SegmentedControl class="mb-5" :aria-label="$t('module.uptime')">
-      <button class="tab" :class="{ 'tab-active': tab === '3' }"
-        :aria-pressed="tab === '3'" @click="changeTab('3')">{{ $t('uptime.overall') }}</button>
-      <button class="tab" :class="{ 'tab-active': tab === '2' }"
-        :aria-pressed="tab === '2'" @click="changeTab('2')">{{ $t('module.blocks') }}</button>
-      <RouterLink class="tab" :to="`/${chain}/uptime/customize`">{{ $t('uptime.customize') }}</RouterLink>
-    </SegmentedControl>
     <section class="v-card monitor">
       <div class="tools">
         <h2>{{ $t('uptime.validators') }} <small>{{ list.length }}</small></h2>
@@ -166,10 +151,10 @@ function changeTab(v: string) {
           <input type="search" v-model.trim="keyword" :aria-label="$t('holdings.filter')" :placeholder="$t('holdings.filter')" />
         </label>
       </div>
-      <div v-if="statsFailed || (tab === '2' && (baseStore.blockStatus === 'unavailable' || (!fetching && loaded < slots.length)))" class="notice" role="status">
+      <div v-if="statsFailed || baseStore.blockStatus === 'unavailable' || (!fetching && loaded < slots.length)" class="notice" role="status">
         {{ $t('uptime.incomplete') }} <button @click="retry">{{ $t('market.retry') }}</button>
       </div>
-      <div v-if="tab === '2'" class="summary">
+      <div class="summary">
         <span class="height-range"><Glyph name="cube" />
           <template v-if="slots.length">#{{ slots[0].height }} → #{{ last }}</template>
           <template v-else>{{ $t('explorer.feed.loading') }}</template>
@@ -180,7 +165,7 @@ function changeTab(v: string) {
         </div>
       </div>
       <div v-if="!list.length" class="notice" role="status">{{ keyword || filterOptout ? $t('uptime.no_results') : $t('explorer.feed.loading') }}</div>
-      <template v-else-if="tab === '2'">
+      <template v-else>
         <div class="grid-row columns">
           <span>{{ $t('account.validator') }}</span>
           <span>{{ $t('uptime.recent', { count: slots.length || 50 }) }}</span>
@@ -200,74 +185,6 @@ function changeTab(v: string) {
         </div>
         <p class="note" v-if="windowSize">{{ $t('uptime.window_note', {count: windowSize.toLocaleString()}) }}</p>
       </template>
-      <div v-else class="overflow-x-auto">
-        <table class="table table-compact w-full mt-5">
-          <thead class="capitalize">
-            <tr>
-              <td>{{ $t('account.validator') }}</td>
-              <td class="text-right">{{ $t('module.uptime') }}</td>
-              <td>{{ $t('uptime.last_jailed_time') }}</td>
-              <td class="text-right">{{ $t('holdings.offset') }}</td>
-              <td class="text-right">{{ $t('uptime.start_height') }}</td>
-              <td>{{ $t('uptime.tombstoned') }}</td>
-            </tr>
-          </thead>
-          <tr v-for="({ v, signing, uptime }, i) in list" :key="v.operator_address" class="hover">
-            <td>
-              <div class="truncate max-w-sm">
-                {{ i + 1 }}. {{ v.description.moniker }}
-              </div>
-            </td>
-            <td class="text-right">
-              <span
-                v-if="signing"
-                class=""
-                :class="
-                  uptime && uptime > 0.95 ? 'text-green-500' : 'text-red-500'
-                "
-              >
-                <div
-                  class="tooltip"
-                  :data-tip="`${signing.missed_blocks_counter} missing blocks`"
-                >
-                  {{ format.percent(uptime) }}
-                </div>
-              </span>
-            </td>
-            <td>
-              <span v-if="signing && signing.jailed_until && !signing.jailed_until.startsWith('1970')">
-                <div
-                  class="tooltip"
-                  :data-tip="format.toDay(signing?.jailed_until, 'long')"
-                >
-                  <span>{{ format.toDay(signing?.jailed_until, 'from') }}</span>
-                </div>
-              </span>
-            </td>
-            <td class="text-xs text-right">
-              {{ signing?.index_offset }}
-            </td>
-            <td class="text-right">{{ signing?.start_height }}</td>
-            <td class="capitalize">{{ signing?.tombstoned }}</td>
-          </tr>
-          <tfoot>
-            <tr>
-              <td colspan="2" class="text-right">
-                {{ $t('uptime.minimum_uptime') }}:
-                <span
-                  class="lowercase tooltip"
-                  :data-tip="`Window size: ${slashingParam.signed_blocks_window}`"
-                  ><span class="ml-2 btn btn-error btn-xs">{{
-                    format.percent(slashingParam.min_signed_per_window)
-                  }}</span>
-                </span>
-              </td>
-              <td colspan="8"></td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-
     </section>
   </div>
 </template>
