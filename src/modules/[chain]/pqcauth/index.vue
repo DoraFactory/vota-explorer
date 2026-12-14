@@ -310,10 +310,13 @@ watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { dete
         <p v-if="rotationOwner" class="pqc-note" role="status">{{ wrongRotationOwner ? t('请在 Keplr 切换到要轮换密钥的账户：','Select this account in Keplr to rotate its signing key:') + ' ' + rotationOwner : snapshot && !policy ? t('此账户尚未注册 PQC 密钥，注册后才能轮换。','Register this account’s PQC keys before rotating.') : t('选择「轮换签名密钥」，然后在插件中保存新密钥的备份。','Choose Rotate signing key, then save the new backup in PQC Signer.') }}</p>
         <p v-if="error" class="pqc-note text-error" role="alert">{{ error }}</p>
 
-          <div v-if="snapshot && !policy && !pendingChange" class="pqc-algorithms">
-            {{ t('链上可用算法','Available algorithms') }}
-            <span>ML-DSA-65</span><span v-if="snapshot.slhEnabled">SLH-DSA-SHA2-128s</span>
-          </div>
+          <section v-if="snapshot && !policy && !pendingChange" class="pqc-algorithms">
+            <h3><Glyph name="layers" />{{ t('链上可用算法','Available algorithms') }}</h3>
+            <ul>
+              <li><strong>ML-DSA-65</strong><span>{{ t('基于格','Lattice-based') }}</span></li>
+              <li v-if="snapshot.slhEnabled"><strong>SLH-DSA-SHA2-128s</strong><span>{{ t('基于哈希','Hash-based') }}</span></li>
+            </ul>
+          </section>
         <p v-if="snapshot && !policy" class="pqc-note">{{ t('先在 PQC Signer 创建或导入密钥，核对两份备份后再开启保护。仅剩恢复备份时，需要使用 dorad 和原钱包签名。','Create or import your keys in PQC Signer and verify both backups before enabling protection. Recovery with only the recovery backup requires dorad and your original wallet signature.') }}</p>
         <p v-if="keysPaused" class="pqc-note text-warning">{{ paused ? t('PQC 交易已暂停，仍可取消待生效的恢复。','PQC transactions paused. Pending recovery can still be cancelled.') : t('新密钥注册与轮换已暂停。','Key registration and rotation are paused.') }}</p>
         <section v-if="recovering" class="pqc-recovery mt-5 space-y-3">
@@ -448,8 +451,8 @@ watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { dete
 .pqc-setup li:not(:last-child):after { content:''; position:absolute; top:50px; bottom:8px; left:20px; border-left:1px dashed var(--stroke); }
 .pqc-setup h3 { font-weight:665; font-size:17px; letter-spacing:-.015em; margin-bottom:6px; }
 .pqc-setup p { max-width:570px; }
-.pqc-row,.pqc-address,.pqc-info h2,.pqc-keys>div>div,.pqc-algorithms,.pqc-actions,.pqc-help summary { display:flex; align-items:center; gap:12px; }
-.pqc-address,.pqc-row,.pqc-algorithms,.pqc-actions { flex-wrap:wrap; }
+.pqc-row,.pqc-address,.pqc-info h2,.pqc-keys>div>div,.pqc-actions,.pqc-help summary { display:flex; align-items:center; gap:12px; }
+.pqc-address,.pqc-row,.pqc-actions { flex-wrap:wrap; }
 .pqc-account .pqc-row,.pqc-help summary { justify-content:space-between; }
 .pqc-info h2 svg,.pqc-keys svg { color:var(--accent); }
 .pqc-info p,.pqc-help p { margin-top:12px; }
@@ -481,11 +484,25 @@ watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { dete
 .pqc-address svg,.pqc-address span { color:var(--muted); }
 .pqc-keys { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:20px; }
 .pqc-keys>div { padding:16px; background:var(--bg-active); border:1px solid var(--stroke); border-radius:15px; }
-.pqc-keys>div>div,.pqc-algorithms { color:var(--text-secondary); font-size:13px; gap:8px; }
+.pqc-keys>div>div { color:var(--text-secondary); font-size:13px; gap:8px; }
 .pqc-keys span { margin-left:auto; font-variant-numeric:tabular-nums; background:var(--raised); border-radius:7px; padding:2px 7px; }
 .pqc-keys strong { display:block; margin-top:9px; font-size:16px; letter-spacing:-.015em; font-weight:670; }
-.pqc-algorithms { margin:18px 0; }
-.pqc-algorithms span { padding:4px 8px; background:var(--raised); color:var(--text-main); border-radius:7px; font-size:12px; }
+.pqc-algorithms { margin:22px 0 4px; }
+.pqc-algorithms h3 { display:flex; align-items:center; gap:9px; font-size:17px; font-weight:680; letter-spacing:-.025em; }
+.pqc-algorithms h3 svg { color:var(--accent); width:19px; height:19px; }
+.pqc-algorithms ul { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.pqc-algorithms li {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 12px;
+  padding:10px 14px;
+  background:var(--bg-active);
+  border:1px solid var(--stroke);
+  border-radius:12px;
+}
+.pqc-algorithms strong { font-size:15px; font-weight:700; letter-spacing:.01em; }
+.pqc-algorithms span { color:var(--accent); background:var(--soft); border-radius:6px; padding:3px 8px; font-size:12px; font-weight:590; }
 .pqc-note { padding:14px 16px; background:var(--bg-active); border-radius:12px; margin-top:16px; border-left:3px solid var(--accent); }
 .pqc-note.text-success { border-color:var(--green); }
 .pqc-recovery { border:1px solid var(--accent); border-radius:14px; padding:18px; }
@@ -538,6 +555,7 @@ watch(() => [wallet.currentAddress, chain.chainName, pqc.revision], () => { dete
   .pqc-actions .btn { flex:1 1 148px; padding-inline:9px; gap:6px; min-height:44px; }
 }
 @media(max-width:500px) {
+  .pqc-algorithms li { width:100%; justify-content:space-between; }
   .pqc-keys { grid-template-columns:1fr; }
   .pqc-keys>div { display:flex; align-items:center; justify-content:space-between; gap:7px; flex-wrap:wrap; padding:14px 12px; }
   .pqc-keys strong { margin:0; font-size:13px; }
