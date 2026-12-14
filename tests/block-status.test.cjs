@@ -214,3 +214,31 @@ test('block hash comparison requires canonical 32-byte IDs in hex or base64', ()
     assert.equal(blockHash(invalid), undefined);
   }
 });
+
+test('Blocks fills a larger viewport, resizes and heals a skipped poll from RPC metadata', async t => {
+  const {stores, fetch} = fixture();
+  const size = require('vue').ref(10);
+  let end = 50;
+  const {useBlockFeed} = load('components/explorer/useBlockFeed', {
+    '@/stores': stores,
+    '@/libs/blockFeed': {...load('libs/blockFeed', {}), recentMetadata: async () =>
+      Array.from({length:20}, (_,i) => {
+        const h = end - i;
+        const {header} = linked(h).block;
+        return {block_id:{hash:Buffer.alloc(32,h).toString('hex')},
+          header:{...header,proposer_address:'ab'.repeat(20)},num_txs:'0'};
+      })},
+  });
+  const scope = effectScope();
+  t.after(() => scope.stop());
+  const feed = scope.run(() => useBlockFeed(() => size.value));
+  await fetch(linked(50)); await tick();
+  assert.equal(feed.blocks.value.length, 10);
+  size.value = 16; await tick();
+  assert.equal(feed.blocks.value.length, 16);
+  end = 54;
+  await fetch(linked(54)); await tick();
+  assert.deepEqual(feed.blocks.value.map(x => Number(x.header.height)), Array.from({length:16},(_,i)=>54-i));
+  size.value = 6; await tick();
+  assert.equal(feed.blocks.value.length, 6);
+});

@@ -28,6 +28,10 @@
     "connect": "Connect wallet",
     "disconnect": "Disconnect",
     "accounts": "Accounts",
+    "pageLoading": "Loading page",
+    "pageError": "Could not load this page. Check your connection and try again.",
+    "manageAddresses": "Manage addresses",
+    "accountDetails": "Account details",
     "portfolio": "Portfolio",
     "more": "More",
     "menu": "Navigation",
@@ -140,7 +144,8 @@
     "recent": "Recent",
     "future": "Future",
     "fees": "Fees",
-    "only_tx": "Only show txs in recent blocks"
+    "partial_tx": "Fewer than 10 transactions found in the last 1,000,000 blocks.",
+    "only_tx": "Latest 10 indexed transactions · Refreshes every 30 seconds"
   },
   "consensus": {
     "monitor": "Monitor",

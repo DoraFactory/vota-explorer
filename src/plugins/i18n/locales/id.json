@@ -28,6 +28,10 @@
     "connect": "Hubungkan dompet",
     "disconnect": "Putuskan",
     "accounts": "Akun",
+    "pageLoading": "Memuat halaman",
+    "pageError": "Halaman gagal dimuat. Periksa koneksi dan coba lagi.",
+    "manageAddresses": "Kelola alamat",
+    "accountDetails": "Detail akun",
     "portfolio": "Portofolio",
     "more": "Lainnya",
     "menu": "Navigasi",
@@ -140,7 +144,8 @@
       "recent": "Terkini",
       "future": "Masa Depan",
       "fees": "Biaya",
-      "only_tx": "Hanya menampilkan txs di blok terbaru"
+      "partial_tx": "Kurang dari 10 transaksi ditemukan dalam 1.000.000 blok terakhir.",
+      "only_tx": "10 transaksi terindeks terbaru · Diperbarui setiap 30 detik"
     },
     "consensus": {
       "monitor": "Memantau",

@@ -1,6 +1,7 @@
 import { isDoraValidatorAddress } from "@/libs/address";
 import { useBlockchain } from "@/stores";
-import { createRouter, createWebHistory } from "vue-router";
+import { shallowRef } from "vue";
+import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType, type RouteLocationNormalized } from "vue-router";
 // @ts-ignore
 import { setupLayouts } from "virtual:generated-layouts";
 // @ts-ignore
@@ -8,6 +9,10 @@ import routes from "~pages";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.path !== from.path) return { top: 0 };
+  },
   routes: [
     ...setupLayouts(routes),
     {
@@ -17,8 +22,25 @@ const router = createRouter({
   ],
 });
 
+// Do not let a cancelled route clear feedback for a newer click.
+export const pendingRoute = shallowRef<RouteLocationNormalized>();
+export const routeLoadFailed = shallowRef(false);
+router.afterEach((to, _from, failure) => {
+  if (pendingRoute.value === to || isNavigationFailure(failure, NavigationFailureType.duplicated)) {
+    pendingRoute.value = undefined;
+  }
+});
+router.onError((_error, to) => {
+  if (pendingRoute.value === to) {
+    pendingRoute.value = undefined;
+    routeLoadFailed.value = true;
+  }
+});
+
 //update current blockchain
 router.beforeEach((to) => {
+    pendingRoute.value = to;
+    routeLoadFailed.value = false;
     const { chain, address } = to.params
     if(chain){
       const blockchain = useBlockchain()

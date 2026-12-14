@@ -86,7 +86,10 @@ export default defineConfig(({ mode }) => ({
     }),
     vueJsx(),
     Pages({
-      importMode: file => file.endsWith('/modules/[chain]/index.vue') ? 'sync' : 'async',
+      // A cold navigation otherwise waits for each tab's JS and CSS before
+      // Vue Router can change the active tab. Keep detail pages lazy.
+      importMode: file => /\/modules\/\[chain\]\/(?:block\/|staking\/|gov\/|supply\/)?index\.vue$/.test(file)
+        ? 'sync' : 'async',
       dirs: ['./src/modules', './src/pages'],
       exclude: ['**/*.ts'], // only load .vue as modules
     }),

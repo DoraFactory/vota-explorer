@@ -28,6 +28,10 @@
     "connect": "连接钱包",
     "disconnect": "断开连接",
     "accounts": "账户",
+    "pageLoading": "页面加载中",
+    "pageError": "页面加载失败，请检查网络后重试。",
+    "manageAddresses": "管理地址",
+    "accountDetails": "账户详情",
     "portfolio": "资产",
     "more": "更多",
     "menu": "导航",
@@ -141,7 +145,8 @@
     "recent": "最近区块",
     "future": "未来区块",
     "fees": "GAS费用",
-    "only_tx": "本页面只显示最近区块里包含的交易"
+    "partial_tx": "最近 100 万个区块中查到的交易不足 10 笔。",
+    "only_tx": "全网最近 10 笔已索引交易 · 每 30 秒刷新"
   },
   "consensus": {
     "monitor": "更新",

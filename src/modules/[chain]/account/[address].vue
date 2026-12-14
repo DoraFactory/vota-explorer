@@ -234,7 +234,7 @@ function updateEvent() {
                   {{ format.calculatePercent(balanceItem.amount, totalAmount) }}
                 </div>
               </div>
-              <div
+              <div v-if="format.price(balanceItem.denom)"
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
               >
                 <span
@@ -270,7 +270,7 @@ function updateEvent() {
                   }}
                 </div>
               </div>
-              <div
+              <div v-if="format.price(delegationItem.balance.denom)"
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
               >
                 <span
@@ -303,7 +303,7 @@ function updateEvent() {
                 </div>
                 <div v-if="assetState === 'ready' && rewardItem.denom === bondDenom" class="text-xs">{{ format.calculatePercent(rewardItem.amount, totalAmount) }}</div>
               </div>
-              <div
+              <div v-if="format.price(rewardItem.denom)"
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
               >
                 <span
@@ -339,7 +339,7 @@ function updateEvent() {
                   {{ format.calculatePercent(unbondingTotal, totalAmount) }}
                 </div>
               </div>
-              <div
+              <div v-if="format.price(unbondingCoin.denom)"
                 class="text-xs truncate relative py-1 px-3 rounded-full w-fit text-primary dark:invert mr-2"
               >
                 <span class="inset-x-0 inset-y-0 opacity-10 absolute bg-primary dark:invert"></span>
@@ -347,7 +347,7 @@ function updateEvent() {
               </div>
             </div>
           </div>
-          <div class="mt-4 text-lg font-semibold mr-5 pl-5 border-t pt-4 text-right">
+          <div v-if="totalValue !== '—'" class="mt-4 text-lg font-semibold mr-5 pl-5 border-t pt-4 text-right">
             {{ $t('account.total_value') }}: {{ totalValue }}
           </div>
         </div>

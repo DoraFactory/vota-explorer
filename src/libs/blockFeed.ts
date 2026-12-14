@@ -52,11 +52,11 @@ type Meta = {
 
 // Anchor the RPC window to the REST block. A lagging RPC, a missing height or
 // a different chain must not splice unrelated history into this feed.
-export function priorRows(metas: Meta[], tip: Block): FeedRow[] {
+export function priorRows(metas: Meta[], tip: Block, count = 5): FeedRow[] {
   const { chain_id, height, last_block_id } = tip.block.header;
   const previous = blockHash(last_block_id?.hash);
   if (!previous) throw Error('Invalid parent hash');
-  return linkedRows(metas, chain_id, Number(height) - 1, previous, 5);
+  return linkedRows(metas, chain_id, Number(height) - 1, previous, count);
 }
 
 function linkedRows(metas: Meta[], chain_id: string, start: number, previous: string, count: number) {
@@ -89,9 +89,10 @@ function linkedRows(metas: Meta[], chain_id: string, start: number, previous: st
   return rows;
 }
 
-export async function recentMetadata(rpc: string, signal: AbortSignal): Promise<Meta[]> {
+export async function recentMetadata(rpc: string, signal: AbortSignal, end?: number): Promise<Meta[]> {
   // Some RPC hosts advertise a full day of cacheability for this moving window.
-  const response = await fetch(rpc.replace(/\/$/, '') + '/blockchain', { signal, cache: 'no-store' });
+  const range = end ? `?minHeight=${Math.max(1, end - 19)}&maxHeight=${end}` : '';
+  const response = await fetch(rpc.replace(/\/$/, '') + '/blockchain' + range, { signal, cache: 'no-store' });
   if (!response.ok) throw Error('Block metadata unavailable');
   const data = (await response.json()).result?.block_metas;
   if (!Array.isArray(data)) throw Error('Missing block metadata');

@@ -4,11 +4,11 @@ import {
   useFormatter,
   useTxDialog,
 } from '@/stores';
-import { select } from '@/components/dynamic/index';
 import type { PaginatedProposals } from '@/types';
 import ProposalProcess from './ProposalProcess.vue';
 import type { PropType } from 'vue';
-import { ref } from 'vue';
+import { defineAsyncComponent, ref } from 'vue';
+const ProposalDescription = defineAsyncComponent(() => import('./dynamic/DynamicComponent.vue'));
 const dialog = useTxDialog();
 defineProps({
   proposals: { type: Object as PropType<PaginatedProposals> },
@@ -67,12 +67,12 @@ function showDetails(item: unknown) {
         >
         <h3 class="font-bold text-lg pr-9">{{ proposalInfo?.content?.title || proposalInfo?.title }}</h3>
         <p class="py-4">
-          <Component
+          <ProposalDescription
             v-if="proposalInfo?.content?.description || proposalInfo?.summary"
-            :is="select(proposalInfo?.content?.description || proposalInfo?.summary, 'horizontal')"
+            direct="horizontal"
             :value="proposalInfo?.content?.description || proposalInfo?.summary"
           >
-          </Component>
+          </ProposalDescription>
         </p>
       </label>
     </label>

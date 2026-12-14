@@ -74,7 +74,13 @@ html,body,#app,.v-shell { background:var(--bg); color:var(--text-main); }
 .v-brand { flex:none; gap:10px; white-space:nowrap; letter-spacing:-.04em; font-weight:760; font-size:23px; }
 .v-nav { gap:clamp(20px,2.3vw,38px); height:100%; font-size:15px; font-weight:610; color:var(--text-secondary); }
 .v-nav>a { gap:6px; height:100%; position:relative; white-space:nowrap; }
-.v-nav>a svg { width:17px; color:var(--accent); }
+.v-nav>a:active { color:var(--accent); }
+.v-route-progress {
+  position:absolute; inset:auto 0 -1px; height:3px; pointer-events:none; background:var(--bright);
+  transform-origin:left; animation:route-load 3s ease-out both;
+}
+@keyframes route-load { from { transform:scaleX(.06); } to { transform:scaleX(.92); } }
+.v-signer-mark { width:20px; height:20px; border-radius:6px; flex:none; }
 .v-more.current .v-trigger,.v-nav>a:hover,.v-nav>a.current { color:var(--text-main); }
 .v-nav>a::after {
   content:''; position:absolute; bottom:-1px; left:10%; width:80%; height:3px; border-radius:6px;
@@ -94,7 +100,7 @@ html,body,#app,.v-shell { background:var(--bg); color:var(--text-main); }
 .v-pop-title { padding:9px 12px; }
 .v-floating svg { color:var(--accent); width:17px; flex:none; }
 .v-more .v-trigger { gap:5px; }
-.v-more .v-trigger svg,.v-network .v-trigger svg,.v-connected svg:last-child { width:14px; }
+.v-more .v-trigger svg,.v-network .v-trigger svg,.v-connected .v-trigger svg:last-child { width:14px; }
 .v-more .v-floating { left:-12px; right:auto; }
 .v-network .v-trigger, .v-connected .v-trigger { padding:0 12px; border:1px solid var(--stroke); color:var(--text-main); font-weight:610; font-size:13px; white-space:nowrap; margin-right:6px; background:var(--surface); box-shadow:inset 0 1px 0 var(--highlight); }
 .v-network .v-trigger svg { color:var(--text-secondary); }
@@ -201,7 +207,7 @@ html,body,#app,.v-shell { background:var(--bg); color:var(--text-main); }
   .v-brand img { width:28px; }
   .v-tools { gap:2px; }
   .v-wallet, .v-connected .v-trigger { margin:0 3px; min-height:36px; padding:0 10px; }
-  .v-wallet span, .v-connected .v-trigger span, .v-connected svg:last-child { display:none; }
+  .v-wallet span, .v-connected .v-trigger span, .v-connected .v-trigger svg:last-child { display:none; }
   .v-section-heading .v-trigger { width:42px; height:42px; border-radius:50%; border:1px solid var(--stroke); background:var(--surface); box-shadow:var(--shadow); }
   .v-search input { font-size:16px; }
   .v-section-heading h1 { min-width:0; overflow-wrap:anywhere; }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import Glyph from '@/components/explorer/Glyph.vue';
-import ShieldArt from '@/components/explorer/ShieldArt.vue';
+import SignalField from '@/components/explorer/SignalField.vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useWalletStore, useBlockchain, useTxDialog } from '@/stores';
@@ -224,7 +224,7 @@ function openWallet() {
 <template>
   <div class="pqc-center">
     <header class="pqc-hero" :class="{ compact: wallet.currentAddress }">
-      <ShieldArt class="pqc-art" />
+      <SignalField class="pqc-art" />
       <div>
         <div class="pqc-network" v-if="supported"><span></span>vota-testnet</div>
         <h1>PQC<span>Auth</span></h1>
@@ -383,7 +383,7 @@ function openWallet() {
 .pqc-hero p { color:#c8c8d0; max-width:485px; font-size:16px; }
 .pqc-hero button { margin-top:24px; min-height:46px; }
 .pqc-hero button svg:last-child { margin-left:12px; width:18px; }
-.pqc-art { position:absolute; right:1%; height:100%; width:49%; top:0; z-index:-1; }
+.pqc-hero .pqc-art { right:0; width:56%; top:0; z-index:-1; opacity:.83; }
 .pqc-hero.compact { padding-block:26px; }
 .compact h1 { font-size:36px; margin-bottom:7px; }
 .compact p { font-size:14px; }
@@ -455,7 +455,7 @@ function openWallet() {
   .pqc-hero,.pqc-hero.compact { padding:23px 20px; border-radius:18px; margin-bottom:16px; }
   .pqc-hero>div { max-width:100%; }
   .pqc-hero h1 { font-size:36px; margin:8px 0 24px; }
-  .pqc-art { right:0; width:158px; height:112px; top:0; }
+  .pqc-hero .pqc-art { width:58%; height:105px; opacity:.56; }
   .pqc-hero p { font-size:14px; }
   .pqc-hero button { width:100%; margin-top:18px; }
   .pqc-stack>.v-card { padding:19px; }
@@ -472,7 +472,6 @@ function openWallet() {
   .pqc-actions .btn { flex:1 1 148px; padding-inline:9px; gap:6px; min-height:44px; }
 }
 @media(max-width:359px) {
-  .pqc-art { width:124px; }
   .pqc-hero h1 { font-size:31px; }
 }
 </style>

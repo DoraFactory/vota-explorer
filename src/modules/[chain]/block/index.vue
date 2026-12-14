@@ -1,21 +1,89 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, shallowRef, watch, onMounted, onUnmounted } from 'vue';
+import { recentTransactions, type RecentTransaction } from '@/libs/recentTransactions';
 import BlockFeed from '@/components/explorer/BlockFeed.vue';
 import SegmentedControl from '@/components/explorer/SegmentedControl.vue';
 import Glyph from '@/components/explorer/Glyph.vue';
 import { useBlockFeed } from '@/components/explorer/useBlockFeed';
-import { useBaseStore, useFormatter } from '@/stores';
+import { useBaseStore, useBlockchain, useFormatter } from '@/stores';
 
 defineProps(['chain']);
 const tab = ref('blocks');
 const base = useBaseStore();
 const format = useFormatter();
-const { blocks, interval, syncing } = useBlockFeed();
+const network = useBlockchain();
+const controls = ref<HTMLElement>();
+const size = ref(10);
+function fitPage() {
+  if (!controls.value) return;
+  const bottom = controls.value.getBoundingClientRect().bottom + window.scrollY;
+  // Controls gap, table header and bottom gutter, then one 59px row per block.
+  size.value = Math.max(6, Math.min(20, Math.floor((window.innerHeight - bottom - 76) / 59)));
+}
+onMounted(() => {
+  fitPage();
+  window.addEventListener('resize', fitPage);
+});
+onUnmounted(() => window.removeEventListener('resize', fitPage));
+const { blocks, interval, syncing } = useBlockFeed(() => size.value);
+
+const transactions = shallowRef<RecentTransaction[]>([]);
+const partial = ref(false);
+const failed = ref(false);
+const loading = ref(false);
+const retry = ref(0);
+function retryHistory() {
+  if (!base.currentChainId) void base.fetchLatest().catch(() => {});
+  retry.value++;
+}
+watch([tab, () => network.chainName, () => network.current?.endpoints?.rpc?.[0]?.address,
+  () => base.currentChainId, () => !base.currentChainId && base.blockStatus === 'unavailable', retry], ([active, , rpc, id], _, cleanup) => {
+  transactions.value = [];
+  partial.value = false;
+  failed.value = false;
+  loading.value = false;
+  if (active !== 'transactions') return;
+  if (!id || !rpc) {
+    failed.value = !rpc || base.blockStatus === 'unavailable';
+    loading.value = !failed.value;
+    return;
+  }
+  const controller = new AbortController();
+  async function refresh() {
+    if (loading.value || document.hidden || !rpc) return;
+    loading.value = true;
+    failed.value = false;
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), 15000);
+    const stop = () => timeout.abort();
+    controller.signal.addEventListener('abort', stop);
+    try {
+      const result = await recentTransactions(rpc, Number(base.latest.block.header.height), timeout.signal);
+      if (controller.signal.aborted) return;
+      transactions.value = result.rows;
+      partial.value = result.partial;
+    } catch {
+      if (!controller.signal.aborted) failed.value = true;
+    } finally {
+      clearTimeout(timer);
+      controller.signal.removeEventListener('abort', stop);
+      if (!controller.signal.aborted) loading.value = false;
+    }
+  }
+  void refresh();
+  const timer = setInterval(refresh, 30000);
+  document.addEventListener('visibilitychange', refresh);
+  cleanup(() => {
+    controller.abort();
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', refresh);
+  });
+});
 </script>
 
 <template>
   <div>
-    <div class="block-controls">
+    <div ref="controls" class="block-controls">
       <SegmentedControl :aria-label="$t('module.blocks')">
         <button class="tab" :class="{ 'tab-active': tab === 'blocks' }"
           :aria-pressed="tab === 'blocks'" @click="tab = 'blocks'">{{ $t('block.recent') }}</button>
@@ -35,7 +103,7 @@ const { blocks, interval, syncing } = useBlockFeed();
     </section>
 
     <section v-show="tab === 'transactions'" class="v-card recent-txs overflow-hidden">
-      <table v-if="base.txsInRecents.length" class="table w-full">
+      <table v-if="transactions.length" class="table w-full">
         <thead>
           <tr>
             <th>{{ $t('account.height') }}</th>
@@ -45,20 +113,28 @@ const { blocks, interval, syncing } = useBlockFeed();
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in base.txsInRecents" :key="item.hash">
+          <tr v-for="item in transactions" :key="item.hash">
             <td :data-label="$t('account.height')">
               <RouterLink :to="`/${chain}/block/${item.height}`">{{ item.height }}</RouterLink>
             </td>
             <td :data-label="$t('account.hash')">
               <RouterLink class="hash" :title="item.hash" :to="`/${chain}/tx/${item.hash}`">{{ item.hash }}</RouterLink>
             </td>
-            <td :data-label="$t('account.messages')">{{ format.messages(item.tx.body.messages) }}</td>
-            <td :data-label="$t('block.fees')">{{ format.formatTokens(item.tx.authInfo.fee?.amount) }}</td>
+            <td :data-label="$t('account.messages')">{{ item.tx ? format.messages(item.tx.body.messages) : '—' }}</td>
+            <td :data-label="$t('block.fees')">{{ format.formatTokens(item.tx?.authInfo.fee?.amount) || '—' }}</td>
           </tr>
         </tbody>
       </table>
-      <div v-else class="p-8 text-center text-secondary">{{ $t('account.no_transactions') }}</div>
-      <p class="tx-caption"><Glyph name="clock" />{{ $t('block.only_tx') }}</p>
+      <div v-else-if="!failed && !partial" class="p-8 text-center text-secondary" role="status">
+        {{ $t(loading ? 'explorer.tx_loading' : 'account.no_transactions') }}
+      </div>
+      <p v-if="failed" class="tx-caption" role="alert">
+        {{ $t('explorer.history_error') }}
+        <button class="btn btn-sm" @click="retryHistory">{{ $t('market.retry') }}</button>
+      </p>
+      <p v-else-if="!loading || transactions.length" class="tx-caption">
+        <Glyph name="clock" />{{ $t(partial ? 'block.partial_tx' : 'block.only_tx') }}
+      </p>
     </section>
   </div>
 </template>
