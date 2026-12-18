@@ -8,7 +8,7 @@ import {
   useWalletStore,
 } from '@/stores';
 import { onMounted, computed, ref, watch } from 'vue';
-import { Icon } from '@iconify/vue';
+import Glyph from '@/components/explorer/Glyph.vue';
 import TransactionHistory from '@/components/TransactionHistory.vue';
 import ValidatorDelegators from '@/components/ValidatorDelegators.vue';
 import { HttpError } from '@/libs/http';
@@ -36,6 +36,7 @@ const v = ref({} as Validator);
 const cache = JSON.parse(localStorage.getItem('avatars') || '{}');
 const avatars = ref(cache || {});
 const identity = ref('');
+const avatarLoaded = ref(false);
 const rewards = ref([] as Coin[] | undefined);
 const commission = ref([] as Coin[] | undefined);
 const addresses = ref(
@@ -64,7 +65,7 @@ const apr = computed(() => {
   if (Number(inflation)) {
     return format.percent((1 - Number(rate)) * Number(inflation));
   }
-  return '-';
+  return '—';
 });
 
 const selfRate = computed(() => {
@@ -74,6 +75,22 @@ const selfRate = computed(() => {
 
 const hasDelegatorBonded = computed(() => {
   return Number(delegatorBonded.value.balance?.amount || 0) > 0;
+});
+
+const monikerInitial = computed(() =>
+  v.value.description?.moniker?.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() || '•'
+);
+
+const bondStatusText = computed(() => v.value.status?.replace('BOND_STATUS_', '') || '—');
+const isBonded = computed(() => v.value.status === 'BOND_STATUS_BONDED' && !v.value.jailed);
+
+const minSelfText = computed(() => {
+  if (!v.value.min_self_delegation) return '—';
+  return format.formatToken(
+    { amount: v.value.min_self_delegation, denom: staking.params.bond_denom || blockchain.current?.assets[0]?.base || 'peaka' },
+    true,
+    '0,0.[0000]'
+  );
 });
 
 const loadDelegatorBonded = async () => {
@@ -101,13 +118,19 @@ watch(
   { immediate: true }
 );
 
-const logo = (identity?: string) => {
-  if (!identity) return '';
-  const url = avatars.value[identity] || '';
+const logoUrl = computed(() => {
+  if (!identity.value) return '';
+  const url = avatars.value[identity.value] || '';
+  if (!url || url === 'undefined') return '';
   return url.startsWith('http')
     ? url
     : `https://s3.amazonaws.com/keybase_processed_uploads/${url}`;
-};
+});
+
+watch(logoUrl, () => {
+  avatarLoaded.value = false;
+});
+
 onMounted(() => {
   if (validator) {
     staking.fetchValidator(validator).then((res) => {
@@ -120,7 +143,7 @@ onMounted(() => {
               'https://s3.amazonaws.com/keybase_processed_uploads/',
               ''
             );
-            if (uri) {
+            if (uri && uri !== 'undefined') {
               avatars.value[identity.value] = uri;
               localStorage.setItem('avatars', JSON.stringify(avatars.value));
             }
@@ -160,372 +183,687 @@ onMounted(() => {
     });
   }
 });
-let showCopyToast = ref(0);
-const copyWebsite = async (url: string) => {
-  if (!url) {
-    return;
-  }
+
+const copiedKey = ref('');
+const copyError = ref(false);
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+const copyValue = async (key: string, text?: string) => {
+  if (!text) return;
   try {
-    await navigator.clipboard.writeText(url);
-    showCopyToast.value = 1;
-    setTimeout(() => {
-      showCopyToast.value = 0;
-    }, 1000);
-  } catch (err) {
-    showCopyToast.value = 2;
-    setTimeout(() => {
-      showCopyToast.value = 0;
-    }, 1000);
+    await navigator.clipboard.writeText(text);
+    copiedKey.value = key;
+    copyError.value = false;
+  } catch {
+    copiedKey.value = '';
+    copyError.value = true;
   }
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    copiedKey.value = '';
+    copyError.value = false;
+  }, 1400);
 };
-const tipMsg = computed(() => {
-  return showCopyToast.value === 2
-    ? { class: 'error', msg: 'Copy Error!' }
-    : { class: 'success', msg: 'Copy Success!' };
-});
 </script>
+
 <template>
-  <div>
-    <div class="bg-base-100 px-4 pt-3 pb-4 rounded shadow border-indigo-500">
-      <div class="flex flex-col lg:!flex-row pt-2 pb-1">
-        <div class="flex-1">
-          <div class="flex">
-            <div class="avatar mr-4 relative w-24 rounded-lg overflow-hidden">
-              <div class="w-24 rounded-lg absolute opacity-10"></div>
-              <div class="w-24 rounded-lg">
-                <img
-                  v-if="avatars[identity] !== 'undefined'"
-                  v-lazy="logo(identity)"
-                  class="object-contain"
-                />
-                <Icon
-                  v-else
-                  class="text-4xl"
-                  :icon="`mdi-help-circle-outline`"
-                />
-              </div>
-            </div>
-            <div class="mx-2">
-              <div class="flex items-center flex-wrap gap-2">
-                <h4>{{ v.description?.moniker }}</h4>
-                <ConsensusKeyBadge v-if="v.operator_address" :pubkey="v.consensus_pubkey" />
-              </div>
-              <div class="text-sm mb-4">
-                {{ v.description?.identity || '-' }}
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <label
-                  for="delegate"
-                  class="btn btn-primary btn-sm"
-                  @click="
-                    dialog.open('delegate', {
-                      validator_address: v.operator_address,
-                    })
-                  "
-                  >{{ $t('account.btn_delegate') }}</label
-                >
-                <label
-                  v-if="hasDelegatorBonded"
-                  for="redelegate"
-                  class="btn btn-primary btn-sm"
-                  @click="
-                    dialog.open('redelegate', {
-                      validator_address: v.operator_address,
-                    })
-                  "
-                  >{{ $t('account.btn_redelegate') }}</label
-                >
-              </div>
-            </div>
+  <div class="validator-page">
+    <!-- Hero & Core Metrics -->
+    <section class="v-card val-hero">
+      <div class="val-top">
+        <div class="val-identity">
+          <div class="val-avatar" aria-hidden="true">
+            <span>{{ monikerInitial }}</span>
+            <img
+              v-if="logoUrl"
+              :key="logoUrl"
+              :src="logoUrl"
+              :class="{ loaded: avatarLoaded }"
+              alt=""
+              @load="avatarLoaded = true"
+              @error="avatarLoaded = false"
+            />
           </div>
-          <div class="m-4 text-sm">
-            <p class="text-sm mb-3 font-medium">{{ $t('staking.about_us') }}</p>
-            <div class="card-list">
-              <div class="flex items-center mb-2">
-                <Icon icon="mdi-web" class="text-xl mr-1" />
-                <span class="font-bold mr-2">{{ $t('staking.website') }}: </span>
-                <a
-                  :href="v?.description?.website || '#'"
-                  :class="
-                    v?.description?.website
-                      ? 'cursor-pointer'
-                      : 'cursor-default'
-                  "
-                >
-                  {{ v.description?.website || '-' }}
-                </a>
-              </div>
-              <div class="flex items-center">
-                <Icon icon="mdi-email-outline" class="text-xl mr-1" />
-                <span class="font-bold mr-2">{{ $t('staking.contact') }}: </span>
-                <a
-                  v-if="v.description?.security_contact"
-                  :href="'mailto:' + v.description.security_contact || '#' "
-                  class="cursor-pointer"
-                >
-                  {{ v.description?.security_contact || '-' }}
-                </a>
-              </div>
+          <div class="val-meta">
+            <div class="val-title-row">
+              <h2>{{ v.description?.moniker || '—' }}</h2>
+              <ConsensusKeyBadge v-if="v.operator_address" :pubkey="v.consensus_pubkey" />
+              <span class="val-pill" :class="{ bonded: isBonded, jailed: v.jailed }">
+                {{ v.jailed ? $t('staking.jailed') : bondStatusText }}
+              </span>
             </div>
-            <p class="text-sm mt-4 mb-3 font-medium">{{ $t('staking.validator_status') }}</p>
-            <div class="card-list">
-              <div class="flex items-center mb-2">
-                <Icon icon="mdi-shield-account-outline" class="text-xl mr-1" />
-                <span class="font-bold mr-2">{{ $t('staking.status') }}: </span
-                ><span>
-                  {{ v.status?.replace('BOND_STATUS_', '') || '—' }}
-                </span>
-              </div>
-              <div class="flex items-center">
-                <Icon icon="mdi-shield-alert-outline" class="text-xl mr-1" />
-                <span class="font-bold mr-2">{{ $t('staking.jailed') }}: </span>
-                <span> {{ typeof v.jailed === 'boolean' ? $t(v.jailed ? 'explorer.yes' : 'explorer.no') : '—' }} </span>
-              </div>
+            <div v-if="v.description?.identity" class="val-id-code font-mono">
+              {{ v.description.identity }}
+            </div>
+            <div class="val-links">
+              <a
+                v-if="v.description?.website"
+                :href="v.description.website"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="val-meta-link"
+              >
+                <Glyph name="globe" />
+                <span>{{ v.description.website }}</span>
+                <Glyph name="external" />
+              </a>
+              <a
+                v-if="v.description?.security_contact"
+                :href="'mailto:' + v.description.security_contact"
+                class="val-meta-link"
+              >
+                <Glyph name="shield" />
+                <span>{{ v.description.security_contact }}</span>
+              </a>
             </div>
           </div>
         </div>
-        <div class="flex-1">
-          <div class="flex flex-col justify-between">
-            <div class="flex mb-2">
-              <div
-                class="flex items-center justify-center rounded w-10 h-10"
-                style="border: 1px solid #666"
-              >
-                <Icon icon="mdi-coin" class="text-3xl" />
-              </div>
-              <div class="ml-3 flex flex-col justify-center">
-                <h4>
-                  {{
-                    format.formatToken2({
-                      amount: v.tokens,
-                      denom: staking.params.bond_denom,
-                    })
-                  }}
-                </h4>
-                <span class="text-sm">{{ $t('staking.total_bonded') }}</span>
-              </div>
-            </div>
-            <div class="flex mb-2">
-              <div
-                class="flex items-center justify-center rounded w-10 h-10"
-                style="border: 1px solid #666"
-              >
-                <Icon icon="mdi-percent" class="text-3xl" />
-              </div>
-              <div class="ml-3 flex flex-col justify-center">
-                <h4>
-                  <template v-if="selfBond">{{ format.formatToken(selfBond) }} ({{ selfRate }})</template>
-                  <template v-else>—</template>
-                </h4>
-                <span class="text-sm">{{ $t('staking.self_bonded') }}</span>
-              </div>
-            </div>
 
-            <div class="flex mb-2">
-              <div
-                class="flex items-center justify-center rounded w-10 h-10"
-                style="border: 1px solid #666"
-              >
-                <Icon icon="mdi-account-tie" class="text-3xl" />
-              </div>
-
-              <div class="ml-3 flex flex-col">
-                <h4>
-                  {{ v.min_self_delegation }} {{ staking.params.bond_denom }}
-                </h4>
-                <span class="text-sm">{{ $t('staking.min_self') }}</span>
-              </div>
-            </div>
-            <div class="flex mb-2">
-              <div
-                class="flex items-center justify-center rounded w-10 h-10"
-                style="border: 1px solid #666"
-              >
-                <Icon icon="mdi-finance" class="text-3xl" />
-              </div>
-              <div class="ml-3 flex flex-col justify-center">
-                <h4>{{ apr }}</h4>
-                <span class="text-sm">{{ $t('staking.annual_profit') }}</span>
-              </div>
-            </div>
-
-            <div class="flex mb-2">
-              <div
-                class="flex items-center justify-center rounded w-10 h-10"
-                style="border: 1px solid #666"
-              >
-                <Icon icon="mdi:arrow-down-bold-circle-outline" class="text-3xl" />
-              </div>
-              <div class="ml-3 flex flex-col justify-center">
-                <h4>{{ v.unbonding_height }}</h4>
-                <span class="text-sm">{{ $t('staking.unbonding_height') }}</span>
-              </div>
-            </div>
-
-            <div class="flex mb-2">
-              <div
-                class="flex items-center justify-center rounded w-10 h-10"
-                style="border: 1px solid #666"
-              >
-                <Icon icon="mdi-clock" class="text-3xl" />
-              </div>
-              <div class="ml-3 flex flex-col justify-center">
-                <h4 v-if="v.unbonding_time && !v.unbonding_time.startsWith('1970')">{{ format.toDay(v.unbonding_time, 'from') }}</h4>
-                <h4 v-else>-</h4>
-                <span class="text-sm">{{ $t('staking.unbonding_time') }}</span>
-              </div>
-            </div>
-          </div>
+        <div class="val-actions">
+          <label
+            for="delegate"
+            class="btn btn-primary"
+            @click="dialog.open('delegate', { validator_address: v.operator_address })"
+          >
+            {{ $t('account.btn_delegate') }}
+          </label>
+          <label
+            v-if="hasDelegatorBonded"
+            for="redelegate"
+            class="btn btn-outline"
+            @click="dialog.open('redelegate', { validator_address: v.operator_address })"
+          >
+            {{ $t('account.btn_redelegate') }}
+          </label>
         </div>
       </div>
-      <div class="text-sm px-4 pt-3 border-t">{{ v.description?.details }}</div>
-    </div>
 
-    <div class="mt-3 grid grid-cols-1 md:!grid-cols-3 gap-4">
-      <div>
-        <CommissionRate :commission="v.commission"></CommissionRate>
-      </div>
-      <div class="bg-base-100 rounded shadow relative overflow-auto">
-        <div class="text-lg font-semibold text-main px-4 pt-4">
-          {{ $t('staking.commissions_&_rewards') }}
+      <p v-if="v.description?.details" class="val-bio">{{ v.description.details }}</p>
+
+      <dl class="val-metrics">
+        <div class="val-metric">
+          <dt><Glyph name="layers" />{{ $t('staking.total_bonded') }}</dt>
+          <dd>
+            {{
+              v.tokens
+                ? format.formatToken2({ amount: v.tokens, denom: staking.params.bond_denom })
+                : '—'
+            }}
+          </dd>
         </div>
-        <div
-          class="px-4 mt-1 flex flex-col justify-between pb-4"
-          style="height: calc(100% - 50px)"
+        <div class="val-metric">
+          <dt><Glyph name="lock" />{{ $t('staking.self_bonded') }}</dt>
+          <dd>
+            <template v-if="selfBond">
+              {{ format.formatToken(selfBond, true, '0,0.[00]') }}
+              <small>{{ selfRate }}</small>
+            </template>
+            <template v-else>—</template>
+          </dd>
+        </div>
+        <div class="val-metric">
+          <dt><Glyph name="chart" />{{ $t('staking.annual_profit') }}</dt>
+          <dd>{{ apr }}</dd>
+        </div>
+        <div class="val-metric">
+          <dt><Glyph name="shield" />{{ $t('staking.min_self') }}</dt>
+          <dd :title="v.min_self_delegation ? `${v.min_self_delegation} ${staking.params.bond_denom}` : ''">
+            {{ minSelfText }}
+          </dd>
+        </div>
+        <div class="val-metric">
+          <dt><Glyph name="cube" />{{ $t('staking.unbonding_height') }}</dt>
+          <dd>
+            {{ v.unbonding_height && v.unbonding_height !== '0' ? Number(v.unbonding_height).toLocaleString('en-US') : '—' }}
+          </dd>
+        </div>
+        <div class="val-metric">
+          <dt><Glyph name="clock" />{{ $t('staking.unbonding_time') }}</dt>
+          <dd>
+            {{ v.unbonding_time && !v.unbonding_time.startsWith('1970') && !v.unbonding_time.startsWith('0001') ? format.toDay(v.unbonding_time, 'from') : '—' }}
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- Commission, Rewards & Addresses -->
+    <div class="val-grid">
+      <CommissionRate :commission="v.commission" />
+
+      <section class="v-card rewards-card">
+        <h3>{{ $t('staking.commissions_&_rewards') }}</h3>
+        <div class="rewards-body">
+          <div class="reward-group">
+            <span class="group-label">{{ $t('staking.commissions') }}</span>
+            <div v-if="commission?.length" class="token-pills">
+              <span v-for="(item, idx) in commission" :key="`comm-${idx}`" class="token-pill">
+                {{ format.formatToken2(item) }}
+              </span>
+            </div>
+            <p v-else class="empty-note">{{ $t('staking.no_commissions') }}</p>
+          </div>
+          <div class="reward-group">
+            <span class="group-label">{{ $t('staking.outstanding') }} {{ $t('account.rewards') }}</span>
+            <div v-if="rewards?.length" class="token-pills">
+              <span v-for="(item, idx) in rewards" :key="`rew-${idx}`" class="token-pill">
+                {{ format.formatToken2(item) }}
+              </span>
+            </div>
+            <p v-else class="empty-note">{{ $t('staking.no_rewards') }}</p>
+          </div>
+        </div>
+        <label
+          for="withdraw_commission"
+          class="btn btn-outline w-full"
+          @click="dialog.open('withdraw_commission', { validator_address: v.operator_address })"
         >
-          <div class="overflow-auto flex-1">
-            <div class="text-sm mb-2">{{ $t('staking.commissions') }}</div>
-            <div
-              v-for="(i, k) in commission"
-              :key="`reward-${k}`"
-              color="info"
-              label
-              variant="outlined"
-              class="mr-1 mb-1 badge text-xs"
-            >
-              {{ format.formatToken2(i) }}
-            </div>
-            <div class="text-sm mb-2 mt-2">{{ $t('staking.outstanding') }} {{ $t('account.rewards') }}</div>
-            <div
-              v-for="(i, k) in rewards"
-              :key="`reward-${k}`"
-              class="mr-1 mb-1 badge text-xs"
-            >
-              {{ format.formatToken2(i) }}
-            </div>
+          {{ $t('account.btn_withdraw') }}
+        </label>
+      </section>
+
+      <section class="v-card addr-card">
+        <h3>{{ $t('staking.addresses') }}</h3>
+        <dl class="addr-list">
+          <div class="addr-item">
+            <dt>
+              <span>{{ $t('staking.account_addr') }}</span>
+              <button
+                v-if="addresses.account"
+                type="button"
+                class="copy-btn"
+                :class="{ copied: copiedKey === 'account' }"
+                :aria-label="$t('account.copy_address')"
+                @click="copyValue('account', addresses.account)"
+              >
+                <Glyph :name="copiedKey === 'account' ? 'check' : 'copy'" />
+              </button>
+            </dt>
+            <dd>
+              <RouterLink class="addr-link font-mono" :to="`/${chain}/account/${addresses.account}`">
+                {{ addresses.account || '—' }}
+              </RouterLink>
+            </dd>
           </div>
-          <div class="">
-            <label
-              for="withdraw_commission"
-              class="btn btn-primary w-full"
-              @click="
-                dialog.open('withdraw_commission', {
-                  validator_address: v.operator_address,
-                })
-              "
-              >{{ $t('account.btn_withdraw') }}</label
-            >
+
+          <div class="addr-item">
+            <dt>
+              <span>{{ $t('staking.operator_addr') }}</span>
+              <button
+                v-if="v.operator_address"
+                type="button"
+                class="copy-btn"
+                :class="{ copied: copiedKey === 'operator' }"
+                :aria-label="$t('account.copy_address')"
+                @click="copyValue('operator', v.operator_address)"
+              >
+                <Glyph :name="copiedKey === 'operator' ? 'check' : 'copy'" />
+              </button>
+            </dt>
+            <dd class="font-mono">{{ v.operator_address || '—' }}</dd>
           </div>
-        </div>
-      </div>
-      <div class="bg-base-100 rounded shadow overflow-x-auto">
-        <div class="px-4 pt-4 mb-2 text-main font-lg font-semibold">
-          {{ $t('staking.addresses') }}
-        </div>
-        <div class="px-4 pb-4">
-          <div class="mb-3">
-            <div class="text-sm flex">{{ $t('staking.account_addr') }} 
-              <Icon
-                  icon="mdi:content-copy"
-                  class="ml-2 cursor-pointer"
-                  v-show="addresses.account"
-                  @click="copyWebsite(addresses.account || '')"
-                />
-              </div>
-            <RouterLink
-              class="text-xs text-primary"
-              :to="`/${chain}/account/${addresses.account}`"
-            >
-              {{ addresses.account }}
-            </RouterLink>
+
+          <div class="addr-item">
+            <dt>
+              <span>{{ $t('staking.hex_addr') }}</span>
+              <button
+                v-if="addresses.hex"
+                type="button"
+                class="copy-btn"
+                :class="{ copied: copiedKey === 'hex' }"
+                :aria-label="$t('account.copy_address')"
+                @click="copyValue('hex', addresses.hex)"
+              >
+                <Glyph :name="copiedKey === 'hex' ? 'check' : 'copy'" />
+              </button>
+            </dt>
+            <dd class="font-mono">{{ addresses.hex || '—' }}</dd>
           </div>
-          <div class="mb-3">
-            <div class="text-sm flex">{{ $t('staking.operator_addr') }}
-              <Icon
-                  icon="mdi:content-copy"
-                  class="ml-2 cursor-pointer"
-                  v-show="v.operator_address"
-                  @click="copyWebsite(v.operator_address || '')"
-                /></div>
-            <div class="text-xs">
-              {{ v.operator_address }}
-            </div>
+
+          <div class="addr-item">
+            <dt>
+              <span>{{ $t('staking.signer_addr') }}</span>
+              <button
+                v-if="addresses.valCons"
+                type="button"
+                class="copy-btn"
+                :class="{ copied: copiedKey === 'valCons' }"
+                :aria-label="$t('account.copy_address')"
+                @click="copyValue('valCons', addresses.valCons)"
+              >
+                <Glyph :name="copiedKey === 'valCons' ? 'check' : 'copy'" />
+              </button>
+            </dt>
+            <dd class="font-mono">{{ addresses.valCons || '—' }}</dd>
           </div>
-          <div class="mb-3">
-            <div class="text-sm flex">{{ $t('staking.hex_addr') }}
-              <Icon
-                  icon="mdi:content-copy"
-                  class="ml-2 cursor-pointer"
-                  v-show="addresses.hex"
-                  @click="copyWebsite(addresses.hex || '')"
-                />
-              </div>
-            <div class="text-xs">{{ addresses.hex }}</div>
+
+          <div v-if="v.consensus_pubkey" class="addr-item">
+            <dt>
+              <span>{{ $t('staking.consensus_pub_key') }}</span>
+              <button
+                type="button"
+                class="copy-btn"
+                :class="{ copied: copiedKey === 'pubkey' }"
+                :aria-label="$t('account.copy_address')"
+                @click="copyValue('pubkey', JSON.stringify(v.consensus_pubkey))"
+              >
+                <Glyph :name="copiedKey === 'pubkey' ? 'check' : 'copy'" />
+              </button>
+            </dt>
+            <dd>
+              <details class="pubkey-details">
+                <summary>{{ $t('staking.view_consensus_key') }}<Glyph name="down" /></summary>
+                <pre>{{ JSON.stringify(v.consensus_pubkey, null, 2) }}</pre>
+              </details>
+            </dd>
           </div>
-          <div class="mb-3">
-            <div class="text-sm flex">{{ $t('staking.signer_addr') }}
-              <Icon
-                  icon="mdi:content-copy"
-                  class="ml-2 cursor-pointer"
-                  v-show="addresses.valCons"
-                  @click="copyWebsite(addresses.valCons || '')"
-                />
-              </div>
-            <div class="text-xs">{{ addresses.valCons }}</div>
-          </div>
-          <div>
-            <div class="text-sm flex">{{ $t('staking.consensus_pub_key') }}
-              <Icon
-                  icon="mdi:content-copy"
-                  class="ml-2 cursor-pointer"
-                  v-show="v.consensus_pubkey"
-                  @click="copyWebsite(JSON.stringify(v.consensus_pubkey) || '')"
-                />
-              </div>
-            <details v-if="v.consensus_pubkey" class="mt-1 text-xs">
-              <summary class="cursor-pointer text-primary">{{ $t('staking.view_consensus_key') }}</summary>
-              <pre class="mt-2 p-3 rounded-lg bg-base-200 whitespace-pre-wrap break-all">{{ JSON.stringify(v.consensus_pubkey, null, 2) }}</pre>
-            </details>
-          </div>
-        </div>
-      </div>
+        </dl>
+      </section>
     </div>
+
     <ValidatorDelegators
       :key="JSON.stringify([props.chain, props.validator, blockchain.endpoint.address])"
       :chain="props.chain"
       :validator="props.validator"
     />
-    <TransactionHistory :key="blockchain.endpoint.address" kind="validator" :chain="props.chain" :address="validator" />
-    <div class="toast" v-show="showCopyToast === 1">
-      <div class="alert alert-success">
-        <div class="text-xs md:!text-sm">
-          <span>{{ tipMsg.msg }}</span>
-        </div>
-      </div>
-    </div>
-    <div class="toast" v-show="showCopyToast === 2">
-      <div class="alert alert-error">
-        <div class="text-xs md:!text-sm">
-          <span>{{ tipMsg.msg }}</span>
-        </div>
-      </div>
+    <TransactionHistory
+      :key="blockchain.endpoint.address"
+      kind="validator"
+      :chain="props.chain"
+      :address="validator"
+    />
+
+    <div v-if="copiedKey || copyError" class="copy-toast" role="status" aria-live="polite">
+      <Glyph :name="copyError ? 'close' : 'check'" />
+      <span>{{ copyError ? 'Copy failed' : $t('account.copied') }}</span>
     </div>
   </div>
 </template>
 
-<style>
-.validatore-table.table :where(th, td) {
-  padding: 0.6rem 1rem;
+<style scoped>
+.validator-page {
+  font-variant-numeric: tabular-nums;
+}
+.val-hero {
+  padding: clamp(20px, 2.4vw, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.val-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.val-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.val-avatar {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  color: var(--accent);
+  font-size: 26px;
+  font-weight: 740;
+}
+.val-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.val-avatar img.loaded {
+  opacity: 1;
+}
+.val-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.val-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.val-title-row h2 {
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 740;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.val-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 630;
+  color: var(--text-secondary);
+  background: var(--raised);
+  border: 1px solid var(--stroke);
+}
+.val-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.val-pill.bonded {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 11%, transparent);
+  border-color: color-mix(in srgb, var(--green) 24%, transparent);
+}
+.val-pill.jailed {
+  color: var(--danger-ink);
+  background: color-mix(in srgb, var(--danger-ink) 12%, transparent);
+  border-color: color-mix(in srgb, var(--danger-ink) 28%, transparent);
+}
+.val-id-code {
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-all;
+}
+.val-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 2px;
+}
+.val-meta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.val-meta-link:hover {
+  color: var(--accent);
+}
+.val-meta-link svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--muted);
+}
+.val-meta-link:hover svg {
+  color: var(--accent);
+}
+.val-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.val-bio {
   font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.val-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.val-metric {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-active);
+  border: 1px solid var(--line);
+}
+.val-metric dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--text-secondary);
+}
+.val-metric dt svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+  flex: none;
+}
+.val-metric dd {
+  margin-top: 8px;
+  font-size: 17px;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+.val-metric dd small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.val-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 18px;
+  margin-top: 18px;
+  align-items: stretch;
+}
+.rewards-card,
+.addr-card {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rewards-card h3,
+.addr-card h3 {
+  font-size: 18px;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+}
+.rewards-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.reward-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.group-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.token-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.token-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: var(--bg-active);
+  border: 1px solid var(--stroke);
+  font-size: 13px;
+  font-weight: 630;
+  color: var(--text-main);
+}
+.empty-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+.addr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.addr-item {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.addr-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.addr-item dt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 580;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.addr-item dd {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-main);
+  word-break: break-all;
+}
+.addr-link {
+  color: var(--accent);
+}
+.addr-link:hover {
+  text-decoration: underline;
+}
+.copy-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+}
+.copy-btn:hover {
+  background: var(--raised);
+  color: var(--text-main);
+}
+.copy-btn.copied {
+  color: var(--green);
+}
+.copy-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.pubkey-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 620;
+  list-style: none;
+}
+.pubkey-details summary::-webkit-details-marker {
+  display: none;
+}
+.pubkey-details summary svg {
+  width: 14px;
+  height: 14px;
+}
+.pubkey-details[open] summary svg {
+  transform: rotate(180deg);
+}
+.pubkey-details pre {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-active);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text-secondary);
+}
+.copy-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--raised);
+  border: 1px solid var(--stroke);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 620;
+  box-shadow: 0 12px 36px #0006;
+}
+.copy-toast svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 1080px) {
+  .val-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .addr-card {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .val-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    font-size: 21px;
+  }
+  .val-actions {
+    width: 100%;
+  }
+  .val-actions .btn {
+    flex: 1 1 130px;
+  }
+  .val-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .val-metric {
+    padding: 12px;
+  }
+  .val-metric dd {
+    font-size: 15px;
+  }
+  .val-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .rewards-card,
+  .addr-card {
+    padding: 18px;
+  }
 }
 </style>

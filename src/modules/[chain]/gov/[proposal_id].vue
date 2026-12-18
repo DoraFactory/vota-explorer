@@ -55,12 +55,16 @@ const milestones = computed(() => {
 });
 
 const votes = ref<GovVote[]>([]);
+const votesLoaded = ref(false);
 const pageRequest = ref(new PageRequest());
 const pageResponse = ref({} as Pagination);
 
 store.fetchProposalVotes(props.proposal_id).then((x) => {
-  votes.value = x.votes;
+  votes.value = x.votes || [];
   pageResponse.value = x.pagination;
+  votesLoaded.value = true;
+}).catch(() => {
+  votesLoaded.value = true;
 });
 
 const votingCountdown = computed((): number => {
@@ -181,7 +185,8 @@ function pageload(p: number) {
       <label
         v-if="depositing || voting"
         for="deposit"
-        class="btn btn-primary w-full mt-4"
+        class="btn w-full mt-3"
+        :class="voting ? 'btn-outline' : 'btn-primary'"
         @click="dialog.open('deposit', { proposal_id })"
         >{{ $t('gov.btn_deposit') }}</label
       >
@@ -200,28 +205,32 @@ function pageload(p: number) {
     </section>
     <section class="v-card voters">
       <h2 class="card-title">{{ $t('gov.votes') }}</h2>
-      <div class="overflow-x-auto">
-        <table class="table w-full table-zebra">
+      <div v-if="votes.length" class="overflow-x-auto">
+        <table class="table votes-table w-full">
+          <thead>
+            <tr>
+              <th>{{ $t('gov.voter') }}</th>
+              <th class="text-right">{{ $t('gov.vote_option') }}</th>
+            </tr>
+          </thead>
           <tbody>
             <tr v-for="(item, index) of votes" :key="index">
-              <td class="py-2 text-sm">{{ showValidatorName(item.voter) }}</td>
+              <td class="py-3 text-sm voter-cell">{{ showValidatorName(item.voter) }}</td>
               <td
                 v-if="item.option"
-                class="py-2 text-sm"
-                :class="{
-                  'text-yes': item.option === 'VOTE_OPTION_YES',
-                  'text-gray-400': item.option === 'VOTE_OPTION_ABSTAIN',
-                }"
+                class="py-3 text-sm text-right"
               >
-                {{ String(item.option).replace('VOTE_OPTION_', '') }}
+                <span class="vote-pill" :class="item.option">
+                  {{ String(item.option).replace('VOTE_OPTION_', '').replaceAll('_', ' ') }}
+                </span>
               </td>
-              <td v-if="item.options" class="py-2 text-sm">
+              <td v-else-if="item.options" class="py-3 text-sm text-right">
                 {{
                   item.options
                     .map(
-                      (x) => `${x.option.replace('VOTE_OPTION_', '')}:${format.percent(x.weight)}`
+                      (x) => `${x.option.replace('VOTE_OPTION_', '').replaceAll('_', ' ')} ${format.percent(x.weight)}`
                     )
-                    .join(', ')
+                    .join(' · ')
                 }}
               </td>
             </tr>
@@ -233,6 +242,9 @@ function pageload(p: number) {
           :callback="pageload"
         />
       </div>
+      <p v-else-if="votesLoaded" class="votes-empty" role="status">
+        {{ $t(!voting && !depositing && proposal.status ? 'gov.votes_pruned' : 'gov.no_votes') }}
+      </p>
     </section>
   </div>
 </template>
@@ -471,7 +483,44 @@ pre {
   grid-column: 1/-1;
 }
 .voters h2 {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+}
+.votes-empty {
+  padding: 20px 18px;
+  border-radius: 14px;
+  background: var(--bg-active);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.voter-cell {
+  overflow-wrap: anywhere;
+}
+.vote-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 630;
+  background: var(--raised);
+  color: var(--text-secondary);
+}
+.vote-pill.VOTE_OPTION_YES {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+.vote-pill.VOTE_OPTION_NO {
+  color: #ff7975;
+  background: #ff797518;
+}
+.vote-pill.VOTE_OPTION_NO_WITH_VETO {
+  color: #ffac57;
+  background: #ffac5718;
+}
+.vote-pill.VOTE_OPTION_ABSTAIN {
+  color: #a29bbf;
+  background: #a29bbf1a;
 }
 @media (max-width: 900px) {
   .proposal {

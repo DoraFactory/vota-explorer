@@ -80,8 +80,8 @@
     "empty": "暂无资产"
   },
   "explorer": {
-    "yes": "是",
-    "no": "否",
+    "yes": "赞成",
+    "no": "反对",
     "query_loading": "正在加载{section}…",
     "query_error": "无法加载{section}。",
     "invalid_search": "请输入区块高度、64 位十六进制交易哈希，或当前网络的有效地址。",
@@ -97,8 +97,6 @@
     "noProposals": "此分类暂无提案",
     "abstain": "弃权",
     "veto": "否决",
-    "no": "反对",
-    "yes": "赞成",
     "yesShare": "赞成票占比",
     "network": "网络节点",
     "testnet": "测试网",
@@ -141,7 +139,9 @@
     "ratio": "质押率",
     "unbonded": "未质押",
     "inflation": "通胀率",
-    "empty": "等待区块数据"
+    "empty": "等待区块数据",
+    "previous_page": "上一页",
+    "next_page": "下一页"
   },
   "module": {
     "dashboard": "概览",
@@ -208,7 +208,14 @@
     "hash": "哈希",
     "messages": "消息",
     "time": "时间",
-    "error": "区块链上没有这个账号！"
+    "error": "区块链上没有这个账号！",
+    "copy_address": "复制地址",
+    "copied": "已复制",
+    "available_balance": "可用余额",
+    "staked_balance": "已委托",
+    "staking_rewards": "待领奖励",
+    "unbonding_balance": "赎回中",
+    "no_assets": "暂无资产"
   },
   "block": {
     "unavailable": "暂时无法读取这个区块",
@@ -225,7 +232,31 @@
     "future": "未来区块",
     "fees": "GAS费用",
     "partial_tx": "最近 100 万个区块中查到的交易不足 10 笔。",
-    "only_tx": "全网最近 10 笔已索引交易 · 每 30 秒刷新"
+    "only_tx": "全网最近 10 笔已索引交易 · 每 30 秒刷新",
+    "block_hash": "区块哈希",
+    "proposer": "出块验证人",
+    "signed_validators": "已签名验证人",
+    "commit_round": "共识轮次",
+    "protocol": "协议版本",
+    "parent_block": "父区块",
+    "header_hashes": "区块头与密码学哈希",
+    "raw_block": "原始区块 JSON",
+    "signatures": "验证人签名",
+    "committed": "已提交",
+    "nil_vote": "空投",
+    "absent": "缺席",
+    "signature": "签名",
+    "timestamp": "时间戳",
+    "part_set": "分片集",
+    "app_hash": "状态根 (App Hash)",
+    "data_hash": "数据哈希",
+    "validators_hash": "验证人集哈希",
+    "next_validators_hash": "下轮验证人哈希",
+    "consensus_hash": "共识参数哈希",
+    "last_commit_hash": "上轮提交哈希",
+    "last_results_hash": "执行结果哈希",
+    "evidence_hash": "证据哈希",
+    "no_signatures": "该区块暂无提交签名记录。"
   },
   "consensus": {
     "height": "区块高度",
@@ -303,7 +334,11 @@
       "PROPOSAL_STATUS_FAILED": "失败"
     },
     "upgrade_plan": "升级计划",
-    "votes": "投票"
+    "votes": "投票",
+    "voter": "投票人",
+    "vote_option": "投票选项",
+    "no_votes": "暂无投票记录。",
+    "votes_pruned": "投票期结束后，链上不再保留逐条投票明细。"
   },
   "ibc": {
     "title": "IBC 连接",
@@ -382,7 +417,17 @@
     "consensus_key": "共识密钥",
     "unknown_key": "未知",
     "view_consensus_key": "查看完整公钥",
-    "consensus_pub_key": "共识公钥"
+    "consensus_pub_key": "共识公钥",
+    "commission_rate": "佣金率",
+    "updated_at": "更新于 {time}",
+    "rate_label": "当前佣金",
+    "daily_change": "单日最大变动",
+    "max_rate": "最高上限",
+    "uptime_window_tip": "在线率按最近 {window} 个区块的签名窗口计算。",
+    "filter_placeholder": "搜索验证人",
+    "no_matching_validators": "未找到匹配的验证人",
+    "no_commissions": "暂无待领佣金",
+    "no_rewards": "暂无待领奖励"
   },
   "tx": {
     "confirmed": "交易成功",

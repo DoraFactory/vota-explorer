@@ -81,6 +81,19 @@ watch([tab, () => network.chainName, () => network.current?.endpoints?.rpc?.[0]?
     document.removeEventListener('visibilitychange', refresh);
   });
 }, { immediate: true });
+function messagePills(msgs?: { typeUrl?: string; '@type'?: string }[]) {
+  if (!msgs?.length) return [];
+  const counts = new Map<string, number>();
+  for (const m of msgs) {
+    const raw = m.typeUrl || m['@type'] || '';
+    const leaf = raw.split('.').pop() || raw || 'Message';
+    const label = leaf.startsWith('Msg') && leaf.length > 3 ? leaf.slice(3) : leaf;
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  return Array.from(counts.entries()).map(([label, count]) =>
+    count > 1 ? `${label} ×${count}` : label
+  );
+}
 </script>
 
 <template>
@@ -104,19 +117,24 @@ watch([tab, () => network.chainName, () => network.current?.endpoints?.rpc?.[0]?
             <th>{{ $t('account.height') }}</th>
             <th>{{ $t('account.hash') }}</th>
             <th>{{ $t('account.messages') }}</th>
-            <th>{{ $t('block.fees') }}</th>
+            <th class="text-right">{{ $t('block.fees') }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="item in transactions" :key="item.hash">
-            <td :data-label="$t('account.height')">
-              <RouterLink :to="`/${chain}/block/${item.height}`">{{ item.height }}</RouterLink>
+            <td :data-label="$t('account.height')" class="tx-height">
+              <RouterLink :to="`/${chain}/block/${item.height}`">#{{ Number(item.height).toLocaleString() }}</RouterLink>
             </td>
             <td :data-label="$t('account.hash')">
-              <RouterLink class="hash" :title="item.hash" :to="`/${chain}/tx/${item.hash}`">{{ item.hash }}</RouterLink>
+              <RouterLink class="hash font-mono" :title="item.hash" :to="`/${chain}/tx/${item.hash}`">{{ item.hash }}</RouterLink>
             </td>
-            <td :data-label="$t('account.messages')">{{ item.tx ? format.messages(item.tx.body.messages) : '—' }}</td>
-            <td :data-label="$t('block.fees')">{{ format.formatTokens(item.tx?.authInfo.fee?.amount) || '—' }}</td>
+            <td :data-label="$t('account.messages')">
+              <div v-if="item.tx?.body?.messages?.length" class="msg-pills">
+                <span v-for="pill in messagePills(item.tx.body.messages)" :key="pill" class="msg-pill">{{ pill }}</span>
+              </div>
+              <span v-else class="text-secondary">—</span>
+            </td>
+            <td :data-label="$t('block.fees')" class="text-right tx-fee font-mono">{{ format.formatTokens(item.tx?.authInfo.fee?.amount) || '—' }}</td>
           </tr>
         </tbody>
       </table>
@@ -139,12 +157,22 @@ watch([tab, () => network.chainName, () => network.current?.endpoints?.rpc?.[0]?
 .interval, .tx-caption { color:var(--text-secondary); font-size:13px; font-weight:500; gap:9px; }
 .interval svg { color:var(--green); }
 .interval strong { color:var(--text-main); font-size:16px; font-variant-numeric:tabular-nums; }
-.recent-txs table { table-layout:fixed; }
-.recent-txs th:nth-child(2) { width:42%; }
+.recent-txs table { table-layout:fixed; font-variant-numeric:tabular-nums; }
+.recent-txs th:nth-child(1) { width:16%; }
+.recent-txs th:nth-child(2) { width:40%; }
+.recent-txs th:nth-child(3) { width:28%; }
+.recent-txs th:nth-child(4) { width:16%; }
 .recent-txs td { white-space:normal; overflow-wrap:anywhere; }
 .recent-txs a { color:var(--accent); font-weight:650; }
 .recent-txs a:hover { text-decoration:underline; }
-.hash { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.hash { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:13px; }
+.tx-fee { font-size:13px; white-space:nowrap; }
+.msg-pills { display:flex; flex-wrap:wrap; gap:6px; }
+.msg-pill {
+  display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px;
+  font-size:12px; font-weight:550; color:var(--text-main);
+  background:var(--bg-active); border:1px solid var(--stroke); white-space:nowrap;
+}
 .tx-caption { background:var(--bg-active); padding:14px 20px; border-top:1px solid var(--line); }
 .tx-caption svg { width:17px; flex:none; }
 @media(max-width:760px) {
@@ -157,6 +185,7 @@ watch([tab, () => network.chainName, () => network.current?.endpoints?.rpc?.[0]?
     padding:5px 0; border:none; font-size:13px; text-align:right;
   }
   .recent-txs td::before { content:attr(data-label); color:var(--text-secondary); text-align:left; }
+  .msg-pills { justify-content:flex-end; }
 }
 </style>
 

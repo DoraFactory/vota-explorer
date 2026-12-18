@@ -141,7 +141,9 @@
     "ratio": "Terikat",
     "unbonded": "Tidak terikat",
     "inflation": "Inflasi",
-    "empty": "Menunggu data blok"
+    "empty": "Menunggu data blok",
+    "previous_page": "Halaman sebelumnya",
+    "next_page": "Halaman berikutnya"
   },
     "module": {
     "pqcauth": "PQCAuth",
@@ -207,7 +209,14 @@
       "hash": "Hash",
       "messages": "Pesan",
       "time": "Waktu",
-      "error": "Akun tidak ada di dalam rantai"
+      "error": "Akun tidak ada di dalam rantai",
+      "copy_address": "Salin alamat",
+      "copied": "Disalin",
+      "available_balance": "Tersedia",
+      "staked_balance": "Didelegasikan",
+      "staking_rewards": "Imbalan",
+      "unbonding_balance": "Melepas ikatan",
+      "no_assets": "Belum ada aset di akun ini"
     },
     "block": {
       "unavailable": "Blok ini tidak tersedia saat ini.",
@@ -224,7 +233,31 @@
       "future": "Masa Depan",
       "fees": "Biaya",
       "partial_tx": "Kurang dari 10 transaksi ditemukan dalam 1.000.000 blok terakhir.",
-      "only_tx": "10 transaksi terindeks terbaru · Diperbarui setiap 30 detik"
+      "only_tx": "10 transaksi terindeks terbaru · Diperbarui setiap 30 detik",
+    "block_hash": "Hash Blok",
+    "proposer": "Pengusul",
+    "signed_validators": "Validator Penandatangan",
+    "commit_round": "Putaran Komit",
+    "protocol": "Protokol",
+    "parent_block": "Blok Induk",
+    "header_hashes": "Header & Hash Kriptografi",
+    "raw_block": "JSON Blok Mentah",
+    "signatures": "Tanda Tangan Validator",
+    "committed": "Terkomit",
+    "nil_vote": "Nil",
+    "absent": "Absen",
+    "signature": "Tanda Tangan",
+    "timestamp": "Waktu",
+    "part_set": "Part Set",
+    "app_hash": "App Hash",
+    "data_hash": "Data Hash",
+    "validators_hash": "Validators Hash",
+    "next_validators_hash": "Next Validators Hash",
+    "consensus_hash": "Consensus Hash",
+    "last_commit_hash": "Last Commit Hash",
+    "last_results_hash": "Last Results Hash",
+    "evidence_hash": "Evidence Hash",
+    "no_signatures": "Tidak ada tanda tangan komit untuk blok ini."
     },
     "consensus": {
         "height": "Tinggi blok",
@@ -301,7 +334,12 @@
         "PROPOSAL_STATUS_FAILED": "Gagal"
       },
       "upgrade_plan": "Peningkatan Rencana",
-      "votes": "Suara"
+      "votes": "Suara",
+      "deposit": "Deposit",
+      "voter": "Pemilih",
+      "vote_option": "Suara",
+      "no_votes": "Belum ada suara tercatat.",
+      "votes_pruned": "Catatan suara individual dihapus di on-chain setelah pemungutan suara berakhir."
     },
     "ibc": {
       "title": "Koneksi IBC",
@@ -380,7 +418,17 @@
       "consensus_key": "Kunci konsensus",
       "unknown_key": "Tidak dikenal",
       "view_consensus_key": "Lihat kunci publik lengkap",
-      "consensus_pub_key": "Kunci Publik Konsensus"
+      "consensus_pub_key": "Kunci Publik Konsensus",
+      "commission_rate": "Tarif Komisi",
+      "updated_at": "Diperbarui {time}",
+      "rate_label": "Tarif",
+      "daily_change": "Perubahan maks 24 jam",
+      "max_rate": "Tarif maks",
+      "uptime_window_tip": "Diukur dalam {window} blok terakhir",
+      "filter_placeholder": "Cari validator",
+      "no_matching_validators": "Tidak ada validator yang cocok",
+      "no_commissions": "Tidak ada komisi",
+      "no_rewards": "Tidak ada imbalan"
     },
     "tx": {
       "confirmed": "Berhasil",
