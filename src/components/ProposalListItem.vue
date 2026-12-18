@@ -1,15 +1,10 @@
 <script lang="ts" setup>
-import {
-  useBlockchain,
-  useFormatter,
-  useTxDialog,
-} from '@/stores';
+import { useBlockchain, useFormatter } from '@/stores';
 import type { PaginatedProposals } from '@/types';
 import ProposalProcess from './ProposalProcess.vue';
 import type { PropType } from 'vue';
 import { defineAsyncComponent, ref } from 'vue';
 const ProposalDescription = defineAsyncComponent(() => import('./dynamic/DynamicComponent.vue'));
-const dialog = useTxDialog();
 defineProps({
   proposals: { type: Object as PropType<PaginatedProposals> },
 });
@@ -52,10 +47,6 @@ function showDetails(item: unknown) {
         <span class="status" :class="statusMap[item.status]">{{ statusMap[item.status] ? $t('gov.proposal_statuses.' + item.status) : item.status }}</span>
         <small>{{ format.toDay(item.voting_end_time, 'date') }}</small>
       </div>
-      <label v-if="statusMap[item.status] === 'VOTING'" for="vote" class="btn btn-sm btn-primary"
-        @click="dialog.open('vote', { proposal_id: item.proposal_id })">
-        {{ item.voterStatus?.replace('VOTE_OPTION_', '') || $t('gov.btn_vote') }}
-      </label>
     </article>
     <input type="checkbox" id="proposal-detail-modal" class="modal-toggle" />
     <label for="proposal-detail-modal" class="modal">
@@ -84,7 +75,6 @@ function showDetails(item: unknown) {
 article:first-of-type { border-radius:20px 20px 0 0; }
 article:last-of-type { border-radius:0 0 20px 20px; }
 article { display:grid; align-items:center; gap:24px; grid-template-columns:56px minmax(0,1fr) 21% 120px; padding:22px 24px; }
-article:has(> .btn) { grid-template-columns:56px minmax(0,1fr) 21% 120px auto; }
 article+article { border-top:1px solid var(--line); }
 article:hover { background:var(--bg-active); }
 .proposal-name a { font-size:16px; font-weight:645; line-height:1.4; overflow-wrap:anywhere; }
@@ -105,10 +95,10 @@ small { font-size:12px; display:block; margin-top:4px; color:var(--muted); }
 .proposal-state .REJECTED { color:#ef6464; }
 .empty { padding:50px 20px; text-align:center; color:var(--muted); }
 @media(max-width:850px) {
-  article, article:has(> .btn) { grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:18px; }
+  article { grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:18px; }
   .proposal-state { display:flex; flex-direction:row-reverse; gap:10px; align-items:center; }
   .proposal-state small { margin:0; }
-  article:not(:has(> .btn)) :deep(.vote-shares) { grid-column:1/-1; }
+  article :deep(.vote-shares) { grid-column:1/-1; }
   .proposal-id { justify-self:start; padding:4px 10px; }
   .proposal-state { grid-area:1/2; }
   .proposal-name { grid-column:1/-1; }

@@ -35,6 +35,9 @@ const avatars = ref(cache || {});
 const latest = ref({} as Record<string, number>);
 const yesterday = ref({} as Record<string, number>);
 const tab = ref('active');
+const keyword = ref('');
+const sortBy = ref<'power' | 'uptime' | 'commission'>('power');
+const sortDir = ref<'desc' | 'asc'>('desc');
 const unbondList = ref([] as Validator[]);
 const slashing =ref({} as SlashingParam);
 const signingInfo = ref({} as Record<string, SigningInfo>);
@@ -160,20 +163,60 @@ function isFeatured(endpoints: string[], who?: {website?: string, moniker: strin
     return endpoints.findIndex(x => who.website && who.website?.substring(0, who.website?.lastIndexOf('.')).endsWith(x) || who?.moniker?.toLowerCase().search(x.toLowerCase()) > -1) > -1
 }
 
-const list = computed(() => {
-    if (tab.value === 'active') {
-        return staking.validators.map((x, i) => ({v: x, rank: calculateRank(i), logo: logo(x.description.identity)}));
-    } else if (tab.value === 'featured') {
-        const endpoint = chainStore.current?.endpoints?.rest?.map(x => x.provider)
-        if(endpoint) {
-            endpoint.push('ping')
-            return staking.validators
-                .filter(x => isFeatured(endpoint, x.description))
-                .map((x, i) => ({v: x, rank: 'primary', logo: logo(x.description.identity)}));
-        }
-        return []
+function toggleSort(column: 'power' | 'uptime' | 'commission') {
+    if (sortBy.value === column) {
+        sortDir.value = sortDir.value === 'desc' ? 'asc' : 'desc';
+    } else {
+        sortBy.value = column;
+        sortDir.value = column === 'commission' ? 'asc' : 'desc';
     }
-    return unbondList.value.map((x, i) => ({v: x, rank: 'primary', logo: logo(x.description.identity)}));
+}
+
+const uptimeRatio = (key?: Key) => {
+    if (!key || tab.value !== 'active') return -1;
+    const info = signingInfo.value[consensusPubkeyToHexAddress(key)];
+    const win = Number(slashing.value.signed_blocks_window);
+    if (!info || !win) return -1;
+    return 1 - Number(info.missed_blocks_counter) / win;
+};
+
+const list = computed(() => {
+    let baseList: { v: Validator; rank: string; logo: string; baseRank: number }[] = [];
+    if (tab.value === 'active') {
+        baseList = staking.validators.map((x, i) => ({ v: x, rank: calculateRank(i), logo: logo(x.description.identity), baseRank: i + 1 }));
+    } else if (tab.value === 'featured') {
+        const endpoint = chainStore.current?.endpoints?.rest?.map(x => x.provider);
+        if (endpoint) {
+            endpoint.push('ping');
+            baseList = staking.validators
+                .filter(x => isFeatured(endpoint, x.description))
+                .map((x, i) => ({ v: x, rank: 'primary', logo: logo(x.description.identity), baseRank: i + 1 }));
+        }
+    } else {
+        baseList = unbondList.value.map((x, i) => ({ v: x, rank: 'primary', logo: logo(x.description.identity), baseRank: i + 1 }));
+    }
+
+    const q = keyword.value.trim().toLowerCase();
+    const filtered = q
+        ? baseList.filter(({ v }) =>
+            (v.description?.moniker || '').toLowerCase().includes(q) ||
+            (v.operator_address || '').toLowerCase().includes(q) ||
+            (v.description?.website || '').toLowerCase().includes(q)
+        )
+        : baseList;
+
+    if (sortBy.value === 'power' && sortDir.value === 'desc') return filtered;
+
+    const dir = sortDir.value === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+        if (sortBy.value === 'power') {
+            return (Number(a.v.delegator_shares || 0) - Number(b.v.delegator_shares || 0)) * dir;
+        }
+        if (sortBy.value === 'commission') {
+            return (Number(a.v.commission?.commission_rates?.rate || 0) - Number(b.v.commission?.commission_rates?.rate || 0)) * dir;
+        }
+        return (uptimeRatio(a.v.consensus_pubkey) - uptimeRatio(b.v.consensus_pubkey)) * dir;
+    });
 });
 
 const loadAvatars = () => {
@@ -255,9 +298,20 @@ watch(() => staking.validators.length > 0, (ready) => {
                     {{ $t(`staking.${label}`) }}
                 </button>
             </SegmentedControl>
-            <span class="validator-count" aria-live="polite">
-                <Glyph name="nodes" /><strong>{{ list.length }}</strong> / {{ staking.params.max_validators ?? '—' }}
-            </span>
+            <div class="toolbar-right">
+                <label class="validator-filter">
+                    <Glyph name="search" />
+                    <input
+                        v-model.trim="keyword"
+                        type="search"
+                        :aria-label="$t('staking.filter_placeholder')"
+                        :placeholder="$t('staking.filter_placeholder')"
+                    />
+                </label>
+                <span class="validator-count" aria-live="polite">
+                    <Glyph name="nodes" /><strong>{{ list.length }}</strong> / {{ staking.params.max_validators ?? '—' }}
+                </span>
+            </div>
         </div>
 
         <div class="v-card validator-list">
@@ -267,33 +321,49 @@ watch(() => staking.validators.length > 0, (ready) => {
                         <tr>
                             <th
                                 scope="col"
-                                class="uppercase"
-                                style="width: 3rem; position: relative"
+                                style="width: 3.5rem; position: relative"
                             >
                             {{ $t('staking.rank') }}
                             </th>
-                            <th scope="col" class="uppercase">{{ $t('staking.validator') }}</th>
+                            <th scope="col">{{ $t('staking.validator') }}</th>
                             <th scope="col">{{ $t('staking.consensus_key') }}</th>
-                            <th scope="col" class="text-right uppercase">{{ $t('staking.voting_power') }}</th>
-                            <th scope="col" class="text-right cursor-pointer">
-                                <div class="tooltip tooltip-info tooltip-bottom before:max-w-[14rem] before:whitespace-normal inline-flex items-center gap-1"
-                                    :data-tip="`Uptime is calculated in a ${slashing.signed_blocks_window}-block signed window.`">
-                                    <span>{{ $t('module.uptime') }}</span>
-                                    <Icon icon="material-symbols:info-outline" />
+                            <th scope="col" class="text-right">
+                                <button type="button" class="sort-btn" :class="{ active: sortBy === 'power' }" @click="toggleSort('power')">
+                                    {{ $t('staking.voting_power') }}
+                                    <span class="sort-arrow" aria-hidden="true">{{ sortBy === 'power' ? (sortDir === 'desc' ? '↓' : '↑') : '↕' }}</span>
+                                </button>
+                            </th>
+                            <th scope="col" class="text-right">
+                                <div class="inline-flex items-center justify-end gap-1">
+                                    <button type="button" class="sort-btn" :class="{ active: sortBy === 'uptime' }" @click="toggleSort('uptime')">
+                                        {{ $t('module.uptime') }}
+                                        <span class="sort-arrow" aria-hidden="true">{{ sortBy === 'uptime' ? (sortDir === 'desc' ? '↓' : '↑') : '↕' }}</span>
+                                    </button>
+                                    <span class="tooltip tooltip-info tooltip-bottom before:max-w-[14rem] before:whitespace-normal inline-flex items-center"
+                                        :data-tip="$t('staking.uptime_window_tip', { window: slashing.signed_blocks_window || '—' })">
+                                        <Icon icon="material-symbols:info-outline" />
+                                    </span>
                                 </div>
                             </th>
-                            <th scope="col" class="text-right uppercase">{{ $t('staking.commission') }}</th>
-                            <th scope="col" class="text-center uppercase">{{ $t('staking.actions') }}</th>
+                            <th scope="col" class="text-right">
+                                <button type="button" class="sort-btn" :class="{ active: sortBy === 'commission' }" @click="toggleSort('commission')">
+                                    {{ $t('staking.commission') }}
+                                    <span class="sort-arrow" aria-hidden="true">{{ sortBy === 'commission' ? (sortDir === 'desc' ? '↓' : '↑') : '↕' }}</span>
+                                </button>
+                            </th>
+                            <th scope="col" class="text-center">{{ $t('staking.actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
+                        <tr v-if="!list.length">
+                            <td colspan="7" class="empty-validators">{{ $t('staking.no_matching_validators') }}</td>
+                        </tr>
                         <tr
-                            v-for="({v, rank, logo}, i) in list"
+                            v-for="({v, rank, logo, baseRank}) in list"
                             :key="v.operator_address"
-                            class="hover:bg-gray-100 dark:hover:bg-[#384059]"
                         >
                             <td>
-                                <span class="validator-rank" :class="`text-${rank}`">{{ i + 1 }}</span>
+                                <span class="validator-rank" :class="`text-${rank}`">{{ baseRank }}</span>
                             </td>
                             <td>
                                 <RouterLink class="validator-link"
@@ -399,9 +469,9 @@ watch(() => staking.validators.length > 0, (ready) => {
                 </table>
             </div>
 
-            <div class="validator-key flex items-center">
+            <div class="validator-key flex flex-wrap items-center gap-2">
                 <div
-                    class="text-xs truncate relative py-2 px-4 rounded-md w-fit text-error mr-2"
+                    class="text-xs truncate relative py-1.5 px-3 rounded-md w-fit text-error"
                 >
                     <span
                         class="inset-x-0 inset-y-0 opacity-10 absolute bg-error"
@@ -409,14 +479,14 @@ watch(() => staking.validators.length > 0, (ready) => {
                     {{ $t('staking.top') }} 33%
                 </div>
                 <div
-                    class="text-xs truncate relative py-2 px-4 rounded-md w-fit text-warning"
+                    class="text-xs truncate relative py-1.5 px-3 rounded-md w-fit text-warning"
                 >
                     <span
                         class="inset-x-0 inset-y-0 opacity-10 absolute bg-warning"
                     ></span>
                     {{ $t('staking.top') }} 67%
                 </div>
-                <div class="text-xs hidden md:!block pl-2">
+                <div class="text-xs text-secondary pl-1">
                     {{ $t('staking.description') }}
                 </div>
             </div>
@@ -475,7 +545,42 @@ watch(() => staking.validators.length > 0, (ready) => {
     display: flex;
     align-items: center;
 }
-.validator-toolbar { justify-content: space-between; gap: 8px; padding-block: 20px; }
+.validator-toolbar { justify-content: space-between; gap: 12px; padding-block: 20px; flex-wrap: wrap; }
+.toolbar-right { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; margin-left: auto; }
+.validator-filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    min-height: 40px;
+    width: 230px;
+    max-width: 100%;
+    flex: 0 1 230px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--stroke);
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+.validator-filter:focus-within { border-color: var(--bright); box-shadow: 0 0 0 3px #ff8b301a; }
+.validator-filter svg { width: 15px; height: 15px; flex: none; }
+.validator-filter input { background: none; border: 0; outline: none; color: var(--text-main); width: 100%; min-width: 0; font: inherit; }
+.validator-filter input::placeholder { color: var(--muted); }
+.sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 0;
+}
+.sort-btn:hover, .sort-btn.active { color: var(--accent); }
+.sort-arrow { font-size: 11px; opacity: 0.7; }
+.sort-btn.active .sort-arrow { opacity: 1; }
+.empty-validators { text-align: center; padding: 36px 16px !important; color: var(--muted); }
 .validator-count { gap: 6px; font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
 .validator-count strong { font-size: 18px; color: var(--text-main); letter-spacing: -.035em; }
 .validator-count svg { width: 18px; margin-right: 3px; }
@@ -600,6 +705,10 @@ watch(() => staking.validators.length > 0, (ready) => {
     }
     .staking-table .validator-uptime { text-align: center; }
     .stake-action { min-height: 40px; padding-inline: 12px; }
+}
+@media (max-width: 640px) {
+    .toolbar-right { width: 100%; margin-left: 0; }
+    .validator-filter { flex: 1 1 auto; width: auto; }
 }
 @media (max-width: 480px) {
     .validator-count { gap: 3px; font-size: 13px; }

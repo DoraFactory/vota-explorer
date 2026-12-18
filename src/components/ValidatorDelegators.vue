@@ -23,10 +23,10 @@ onUnmounted(() => { active = false; });
 const loading = ref(false);
 const failed = ref(false);
 
-function displayBalance({ amount, denom }: Coin) {
+function displayBalance({ amount, denom }: Coin, pattern?: string) {
   const asset = blockchain.current?.assets.find(asset => asset.base === denom);
   const unit = asset?.denom_units.find(unit => unit.denom.toLowerCase() === asset.display.toLowerCase());
-  return displayCoin(amount, denom, asset?.symbol || denom, unit?.exponent || 0);
+  return displayCoin(amount, denom, asset?.symbol || denom, unit?.exponent || 0, true, pattern);
 }
 
 // The staking endpoint pages by address. Finish the scan before showing the top ten.
@@ -89,36 +89,134 @@ onMounted(loadRanking);
 </script>
 
 <template>
-  <section aria-labelledby="validator-delegators" class="mt-5 bg-base-100 shadow rounded p-4">
-    <h2 id="validator-delegators" class="text-lg mb-4 font-semibold">{{ $t('staking.delegators') }}</h2>
-    <table v-if="rows.length" class="table w-full">
-      <thead>
-        <tr>
-          <th scope="col">{{ $t('account.address') }}</th>
-          <th scope="col" aria-sort="descending" class="text-right">{{ $t('staking.delegated_amount') }} <span aria-hidden="true">↓</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in rows" :key="row.delegation.delegator_address">
-          <td class="whitespace-normal break-all">
-            <RouterLink class="font-mono text-primary" :to="`/${chain}/account/${row.delegation.delegator_address}`">
-              {{ row.delegation.delegator_address }}
-            </RouterLink>
-          </td>
-          <td class="text-right tabular-nums">{{ displayBalance(row.balance) }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <div aria-live="polite" class="text-sm">
-      <p v-if="loading">{{ $t('staking.loading_delegators') }}</p>
-      <p v-else-if="failed" class="text-error">{{ $t('staking.delegators_error') }}</p>
-      <p v-else-if="!rows.length">{{ $t('staking.no_delegators') }}</p>
+  <section aria-labelledby="validator-delegators" class="v-card delegators-card mt-5 overflow-hidden">
+    <div class="v-card-head">
+      <h2 id="validator-delegators">
+        {{ $t('staking.delegators') }}
+        <span v-if="total > 0" class="count-pill">{{ total.toLocaleString() }}</span>
+      </h2>
     </div>
-    <button v-if="failed" type="button" class="btn btn-outline btn-sm mt-3" @click="loadRanking">
-      {{ $t('staking.retry') }}
-    </button>
-    <button v-else-if="!loading && rows.length < total" type="button" class="btn btn-outline btn-sm mt-3" @click="showMore">
-      {{ $t('index.more') }}
-    </button>
+    <div v-if="rows.length" class="overflow-x-auto">
+      <table class="table delegators-table w-full">
+        <thead>
+          <tr>
+            <th scope="col">{{ $t('account.address') }}</th>
+            <th scope="col" aria-sort="descending" class="text-right">
+              {{ $t('staking.delegated_amount') }} <span aria-hidden="true">↓</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in rows" :key="row.delegation.delegator_address">
+            <td :data-label="$t('account.address')" class="addr-cell">
+              <RouterLink class="font-mono addr-link" :to="`/${chain}/account/${row.delegation.delegator_address}`">
+                {{ row.delegation.delegator_address }}
+              </RouterLink>
+            </td>
+            <td
+              :data-label="$t('staking.delegated_amount')"
+              class="text-right amount-cell"
+              :title="displayBalance(row.balance)"
+            >
+              {{ displayBalance(row.balance, '0,0.[00]') }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div v-if="loading || failed || !rows.length || rows.length < total" class="delegators-foot" aria-live="polite">
+      <p v-if="loading" class="text-secondary">{{ $t('staking.loading_delegators') }}</p>
+      <p v-else-if="failed" class="err-text">{{ $t('staking.delegators_error') }}</p>
+      <p v-else-if="!rows.length" class="text-secondary">{{ $t('staking.no_delegators') }}</p>
+      <button v-if="failed" type="button" class="btn btn-outline btn-sm" @click="loadRanking">
+        {{ $t('staking.retry') }}
+      </button>
+      <button v-else-if="!loading && rows.length < total" type="button" class="btn btn-outline btn-sm" @click="showMore">
+        {{ $t('index.more') }}
+      </button>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--raised);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.delegators-table th:first-child,
+.delegators-table td:first-child {
+  padding-left: 24px;
+}
+.delegators-table th:last-child,
+.delegators-table td:last-child {
+  padding-right: 24px;
+}
+.addr-cell {
+  white-space: normal;
+  word-break: break-all;
+}
+.addr-link {
+  color: var(--accent);
+  font-size: 13px;
+}
+.addr-link:hover {
+  text-decoration: underline;
+}
+.amount-cell {
+  font-weight: 620;
+  white-space: nowrap;
+}
+.delegators-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.err-text {
+  color: var(--danger-ink);
+}
+@media (max-width: 760px) {
+  .delegators-table thead {
+    display: none;
+  }
+  .delegators-table,
+  .delegators-table tbody,
+  .delegators-table tr {
+    display: block;
+  }
+  .delegators-table tr {
+    padding: 12px 18px;
+    border-top: 1px solid var(--line);
+  }
+  .delegators-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding: 4px 0 !important;
+    border: none;
+    text-align: right;
+  }
+  .delegators-table td::before {
+    content: attr(data-label);
+    color: var(--text-secondary);
+    font-size: 12px;
+    flex: none;
+  }
+  .delegators-foot {
+    padding: 14px 18px;
+  }
+}
+</style>

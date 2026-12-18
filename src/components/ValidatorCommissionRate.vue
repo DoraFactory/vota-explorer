@@ -1,146 +1,197 @@
 <script setup lang="ts">
-import ApexCharts from 'vue3-apexcharts';
 import { computed, type PropType } from 'vue';
 import { useFormatter } from '@/stores';
 import type { CommissionRate } from '@/types';
 
 const props = defineProps({
-    commission: { type: Object as PropType<CommissionRate> },
+  commission: { type: Object as PropType<CommissionRate> },
 });
-
-let rate = computed(
-    () => Number(props.commission?.commission_rates.rate || 0) * 100
-);
-let change = computed(
-    () => Number(props.commission?.commission_rates.max_change_rate || 0) * 100
-);
-let max = computed(
-    () => Number(props.commission?.commission_rates.max_rate || 1) * 100
-);
-
-const left = rate;
-const right = computed(() => max.value - rate.value);
-
-const s1 = computed(() =>
-    left.value > change.value ? left.value - change.value : 0
-);
-const s2 = computed(() =>
-    left.value > change.value ? change.value : left.value
-);
-const s3 = 2;
-const s4 = computed(() =>
-    right.value > change.value ? change.value : right.value
-);
-const s5 = computed(() =>
-    right.value > change.value ? right.value - change.value : 0
-);
-
-const series = computed(() => [s1.value, s2.value, s3, s4.value, s5.value]);
 
 const format = useFormatter();
 
-const chartConfig = computed(() => {
+const rate = computed(() => Number(props.commission?.commission_rates?.rate || 0) * 100);
+const change = computed(() => Number(props.commission?.commission_rates?.max_change_rate || 0) * 100);
+const max = computed(() => Number(props.commission?.commission_rates?.max_rate || 0) * 100);
 
-    const secondaryText = `hsl(var(--bc))`;
-    const primaryText = `hsl(var(--bc))`;
+const formatPct = (n: number) =>
+  Number.isFinite(n) ? `${Number(n.toFixed(2))}%` : '—';
 
-    return {
-        chart: {
-            width: '200px',
-            sparkline: { enabled: false },
-        },
-        colors: ['rgba(109,120,141,0.2)', 'rgba(114,225,40,0.2)', 'rgba(114,225,40,1)', 'rgba(114,225,40,0.2)', 'rgba(109,120,141,0.2)'],
-        legend: { show: false },
-        tooltip: { enabled: false },
-        dataLabels: { enabled: false },
-        stroke: {
-            width: 3,
-            lineCap: 'round',
-            colors: ['hsl(var(--b1))'],
-        },
-        labels: [
-            'Available',
-            'Daily Change',
-            'Commission Rate',
-            'Daily Change',
-            'Available',
-        ],
-        states: {
-            hover: {
-                filter: { type: 'none' },
-            },
-            active: {
-                filter: { type: 'none' },
-            },
-        },
-        plotOptions: {
-            pie: {
-                endAngle: 130,
-                startAngle: -130,
-                customScale: 0.9,
-                donut: {
-                    size: '83%',
-                    labels: {
-                        show: true,
-                        name: {
-                            offsetY: 25,
-                            fontSize: '1rem',
-                            color: secondaryText,
-                        },
-                        value: {
-                            offsetY: -15,
-                            fontWeight: 500,
-                            fontSize: '2.125rem',
-                            formatter: (value: unknown) => `${rate.value}%`,
-                            color: primaryText,
-                        },
-                        total: {
-                            show: true,
-                            label: 'Commission Rate',
-                            fontSize: '1rem',
-                            color: secondaryText,
-                            formatter: () => `${rate.value}%`,
-                        },
-                    },
-                },
-            },
-        },
-        responsive: [
-            {
-                breakpoint: 1709,
-                options: {
-                    chart: { height: 237 },
-                },
-            },
-        ],
-    };
+// 260° arc gauge matching the obsidian/amber design language.
+const arcSpan = 260;
+const gaugeRatio = computed(() => {
+  const cap = max.value > 0 ? max.value : 100;
+  return Math.max(0, Math.min(1, rate.value / cap));
 });
+const maxRatio = computed(() => Math.max(0, Math.min(1, max.value / 100)));
+const trackLength = (arcSpan / 360) * 100;
+const rateLength = computed(() => gaugeRatio.value * trackLength);
+const updatedText = computed(() =>
+  props.commission?.update_time && !props.commission.update_time.startsWith('0001-')
+    ? format.toDay(props.commission.update_time, 'short')
+    : '—'
+);
 </script>
 
 <template>
-    <div class="bg-base-100 rounded shadow p-4">
-        <div class="text-lg text-main font-semibold mb-1">Commission Rate</div>
-        <div class="text-sm text-gray-500 dark:text-gray-400">
-            {{ `Updated at ${format.toDay(props.commission?.update_time, 'short')}` }}
-        </div>
-        <div class="w-80 m-auto">
-            <ApexCharts type="donut" :options="chartConfig" :series="series" />
-        </div>
-        <div>
-            <div class="flex items-center justify-center flex-wrap gap-x-3">
-                <div class="flex items-center gap-x-2">
-                    <div class="bg-success w-[6px] h-[6px] rounded-full"></div>
-                    <span class="text-caption">Rate:{{ rate }}%</span>
-                </div>
-                <div class="flex items-center gap-x-2">
-                    <div class="bg-success w-[6px] h-[6px] rounded-full opacity-60"></div>
-                    <span class="text-caption">24h: ±{{ change }}%</span>
-                </div>
-                <div class="flex items-center gap-x-2">
-                    <div class="bg-secondary w-[6px] h-[6px] rounded-full"></div>
-                    <span class="text-caption">Max:{{ max }}%</span>
-                </div>
-            </div>
-        </div>
+  <section class="v-card commission-card">
+    <div class="commission-head">
+      <h3>{{ $t('staking.commission_rate') }}</h3>
+      <span class="updated">{{ $t('staking.updated_at', { time: updatedText }) }}</span>
     </div>
+
+    <div class="gauge" aria-hidden="true">
+      <svg viewBox="0 0 200 175" fill="none">
+        <circle
+          cx="100"
+          cy="104"
+          r="76"
+          stroke="var(--stroke)"
+          stroke-width="14"
+          stroke-linecap="round"
+          pathLength="100"
+          :stroke-dasharray="`${trackLength} 100`"
+          transform="rotate(140 100 104)"
+        />
+        <circle
+          v-if="rateLength > 0"
+          cx="100"
+          cy="104"
+          r="76"
+          stroke="var(--bright)"
+          stroke-width="14"
+          stroke-linecap="round"
+          pathLength="100"
+          :stroke-dasharray="`${rateLength} 100`"
+          transform="rotate(140 100 104)"
+        />
+        <circle
+          cx="100"
+          cy="104"
+          r="61"
+          stroke="var(--muted)"
+          stroke-opacity=".35"
+          stroke-width="3"
+          pathLength="100"
+          :stroke-dasharray="`0.22 1.78`"
+          :stroke-dashoffset="100 - maxRatio * 20"
+        />
+      </svg>
+      <div class="gauge-label">
+        <strong>{{ formatPct(rate) }}</strong>
+        <span>{{ $t('staking.commission_rate') }}</span>
+      </div>
+    </div>
+
+    <dl class="commission-meta">
+      <div>
+        <dt><i class="dot dot-rate" />{{ $t('staking.rate_label') }}</dt>
+        <dd>{{ formatPct(rate) }}</dd>
+      </div>
+      <div>
+        <dt><i class="dot dot-change" />{{ $t('staking.daily_change') }}</dt>
+        <dd>±{{ formatPct(change) }}</dd>
+      </div>
+      <div>
+        <dt><i class="dot dot-max" />{{ $t('staking.max_rate') }}</dt>
+        <dd>{{ formatPct(max) }}</dd>
+      </div>
+    </dl>
+  </section>
 </template>
+
+<style scoped>
+.commission-card {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.commission-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.commission-head h3 {
+  font-size: 18px;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+.updated {
+  font-size: 12px;
+  color: var(--muted);
+}
+.gauge {
+  position: relative;
+  width: min(220px, 100%);
+  aspect-ratio: 200 / 175;
+  margin: 2px auto;
+  display: grid;
+  place-items: center;
+}
+.gauge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gauge-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 12px;
+}
+.gauge-label strong {
+  font-size: 32px;
+  font-weight: 740;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--text-main);
+}
+.gauge-label span {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.commission-meta {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.commission-meta > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+.commission-meta dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+.commission-meta dd {
+  font-weight: 640;
+  color: var(--text-main);
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.dot-rate {
+  background: var(--bright);
+}
+.dot-change {
+  background: var(--green);
+}
+.dot-max {
+  background: var(--muted);
+}
+</style>

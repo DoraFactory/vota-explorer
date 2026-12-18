@@ -97,8 +97,6 @@
     "noProposals": "No proposals in this category",
     "abstain": "Abstain",
     "veto": "No with veto",
-    "no": "No",
-    "yes": "Yes",
     "yesShare": "Yes share",
     "network": "Network endpoints",
     "testnet": "Testnet",
@@ -141,7 +139,9 @@
     "ratio": "Bonded",
     "unbonded": "Non-bonded",
     "inflation": "Inflation",
-    "empty": "Waiting for block data"
+    "empty": "Waiting for block data",
+    "previous_page": "Previous page",
+    "next_page": "Next page"
   },
   "module": {
     "dashboard": "Overview",
@@ -207,7 +207,14 @@
     "hash": "Hash",
     "messages": "Messages",
     "time": "Time",
-    "error": "Account does not exists on chain"
+    "error": "Account does not exists on chain",
+    "copy_address": "Copy address",
+    "copied": "Copied",
+    "available_balance": "Available",
+    "staked_balance": "Delegated",
+    "staking_rewards": "Rewards",
+    "unbonding_balance": "Unbonding",
+    "no_assets": "No assets found"
   },
   "block": {
     "unavailable": "This block is currently unavailable.",
@@ -224,7 +231,31 @@
     "future": "Future",
     "fees": "Fees",
     "partial_tx": "Fewer than 10 transactions found in the last 1,000,000 blocks.",
-    "only_tx": "Latest 10 indexed transactions · Refreshes every 30 seconds"
+    "only_tx": "Latest 10 indexed transactions · Refreshes every 30 seconds",
+    "block_hash": "Block Hash",
+    "proposer": "Proposer",
+    "signed_validators": "Signed Validators",
+    "commit_round": "Commit Round",
+    "protocol": "Protocol",
+    "parent_block": "Parent Block",
+    "header_hashes": "Header & Cryptographic Hashes",
+    "raw_block": "Raw Block JSON",
+    "signatures": "Validator Signatures",
+    "committed": "Committed",
+    "nil_vote": "Nil",
+    "absent": "Absent",
+    "signature": "Signature",
+    "timestamp": "Timestamp",
+    "part_set": "Part Set",
+    "app_hash": "App Hash",
+    "data_hash": "Data Hash",
+    "validators_hash": "Validators Hash",
+    "next_validators_hash": "Next Validators Hash",
+    "consensus_hash": "Consensus Hash",
+    "last_commit_hash": "Last Commit Hash",
+    "last_results_hash": "Last Results Hash",
+    "evidence_hash": "Evidence Hash",
+    "no_signatures": "No commit signatures recorded for this block."
   },
   "consensus": {
     "height": "Block height",
@@ -302,7 +333,11 @@
       "PROPOSAL_STATUS_FAILED": "Failed"
     },
     "upgrade_plan": "Upgrade Plan",
-    "votes": "Votes"
+    "votes": "Votes",
+    "voter": "Voter",
+    "vote_option": "Vote",
+    "no_votes": "No votes recorded yet.",
+    "votes_pruned": "Individual vote records are pruned on-chain after voting ends."
   },
   "ibc": {
     "title": "IBC Connections",
@@ -381,7 +416,17 @@
     "consensus_key": "Consensus key",
     "unknown_key": "Unknown",
     "view_consensus_key": "View full public key",
-    "consensus_pub_key": "Consensus Public Key"
+    "consensus_pub_key": "Consensus Public Key",
+    "commission_rate": "Commission Rate",
+    "updated_at": "Updated {time}",
+    "rate_label": "Rate",
+    "daily_change": "Max 24h change",
+    "max_rate": "Max rate",
+    "uptime_window_tip": "Uptime is calculated over a {window}-block signing window.",
+    "filter_placeholder": "Filter validators",
+    "no_matching_validators": "No matching validators",
+    "no_commissions": "No pending commissions",
+    "no_rewards": "No outstanding rewards"
   },
   "tx": {
     "confirmed": "Success",
