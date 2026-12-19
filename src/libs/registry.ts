@@ -1,6 +1,7 @@
 import type {
   AuthAccount,
   Block,
+  ClientState,
   ClientStateWithProof,
   Coin,
   ConnectionWithProof,
@@ -145,8 +146,16 @@ export interface RequestRegistry extends AbstractRegistry {
       revision_height: string;
     };
   }>;
+  ibc_core_channel_channels_next_sequence_send: Request<{
+    next_sequence_send: string;
+  }>;
   ibc_core_channel_channels_acknowledgements: Request<any>;
   ibc_core_channel_connections_channels: Request<PaginatedIBCChannels>;
+  ibc_core_client_states: Request<{
+    client_states: { client_id: string; client_state: ClientState }[];
+    pagination?: { next_key?: string | null; total?: string };
+  }>;
+  ibc_core_client_status: Request<{ status: string }>;
   ibc_core_connection_connections: Request<PaginatedIBCConnections>;
   ibc_core_connection_connections_connection_id: Request<ConnectionWithProof>;
   ibc_core_connection_connections_connection_id_client_state: Request<ClientStateWithProof>;

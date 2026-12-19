@@ -357,8 +357,22 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
       connection_id,
     });
   }
-  async getIBCChannels() {
-    return this.request(this.registry.ibc_core_channel_channels, {});
+  async getIBCChannels(page?: PageRequest) {
+    const query = page ? `?${page.toQueryString()}` : '';
+    return this.request(this.registry.ibc_core_channel_channels, {}, query);
+  }
+  async getIBCClientStates(page?: PageRequest) {
+    const query = page ? `?${page.toQueryString()}` : '';
+    return this.request(this.registry.ibc_core_client_states, {}, query);
+  }
+  async getIBCClientStatus(client_id: string) {
+    return this.request(this.registry.ibc_core_client_status, { client_id });
+  }
+  async getIBCEscrowAddress(channel_id: string, port_id: string) {
+    return this.request(this.registry.ibc_app_transfer_escrow_address, {
+      channel_id,
+      port_id,
+    });
   }
   async getIBCChannelAcknowledgements(channel_id: string, port_id: string) {
     return this.request(
@@ -371,5 +385,11 @@ export class CosmosRestClient extends BaseRestClient<RequestRegistry> {
       channel_id,
       port_id,
     });
+  }
+  async getIBCChannelNextSequenceSend(channel_id: string, port_id: string) {
+    return this.request(
+      this.registry.ibc_core_channel_channels_next_sequence_send,
+      { channel_id, port_id }
+    );
   }
 }

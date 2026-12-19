@@ -260,28 +260,684 @@ html,body,#app,.v-shell { background:var(--bg); color:var(--text-main); }
 }
 
 
-/* The wallet selector is rendered outside the page by the shared wallet widget. */
-#PingConnectWallet + .modal { background:rgba(5,6,9,.62); backdrop-filter:blur(8px); }
-#PingConnectWallet + .modal .modal-box, ping-tx-dialog .modal-box {
-  background:var(--surface); color:var(--text-main); border:1px solid var(--stroke);
-  padding:clamp(18px,4vw,26px); border-radius:20px; box-shadow:0 20px 90px #0003;
+/* Shared wallet & transaction dialogs rendered outside .vota-page by ping-widget. */
+ping-tx-dialog,
+#PingConnectWallet + .modal {
+  --b1: 230 10% 12%;
+  --b2: 228 11% 9%;
+  --b3: 228 12% 8%;
+  --bc: 240 6% 96%;
+  --p: 24 100% 61%;
+  --pf: 24 100% 56%;
+  --pc: 26 70% 8%;
+  --su: 158 65% 57%;
+  --wa: 24 100% 65%;
+  --er: 0 95% 78%;
+  --chkbg: 24 100% 61%;
+  --chkfg: 26 70% 8%;
+  --rounded-box: 22px;
+  --rounded-btn: 12px;
+  --btn-text-case: none;
+  color: var(--text-main);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
 }
-#PingConnectWallet + .modal .modal-box { max-width:440px; }
-#PingConnectWallet + .modal ul { display:grid; gap:9px; background:transparent; padding:0; margin-top:20px; }
+
+#PingConnectWallet + .modal,
+ping-tx-dialog .modal,
+#proposal-detail-modal + .modal {
+  background: rgba(5, 6, 9, 0.72) !important;
+  backdrop-filter: blur(8px);
+}
+
+#PingConnectWallet + .modal .modal-box,
+ping-tx-dialog .modal-box {
+  background: radial-gradient(ellipse at top left, rgba(255, 135, 57, 0.06), transparent 54%), var(--surface) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--stroke) !important;
+  padding: clamp(20px, 4vw, 26px) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.62), inset 0 1px 0 var(--highlight) !important;
+}
+
+#PingConnectWallet + .modal .modal-box {
+  max-width: 440px;
+}
+
+ping-tx-dialog .modal-box:not(.\!max-w-5xl) {
+  max-width: 480px;
+}
+
+#PingConnectWallet + .modal .modal-box > h3,
+ping-tx-dialog .modal-box > h3 {
+  margin: 0 0 18px !important;
+  padding: 0 42px 14px 0 !important;
+  border-bottom: 1px solid var(--line);
+  font-size: 19px !important;
+  font-weight: 720 !important;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  color: var(--text-main) !important;
+}
+
+#PingConnectWallet + .modal .modal-box .btn-circle,
+ping-tx-dialog .modal-box .btn-circle {
+  top: 18px !important;
+  right: 20px !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  background: var(--bg-active) !important;
+  border: 1px solid var(--stroke) !important;
+  color: var(--text-secondary) !important;
+  font-size: 13px !important;
+  display: grid !important;
+  place-items: center !important;
+  transition: background-color 0.16s, color 0.16s, border-color 0.16s;
+}
+
+#PingConnectWallet + .modal .modal-box .btn-circle:hover,
+ping-tx-dialog .modal-box .btn-circle:hover {
+  background: var(--raised) !important;
+  border-color: var(--muted) !important;
+  color: var(--text-main) !important;
+}
+
+/* Connect Wallet modal */
+#PingConnectWallet + .modal ul { display: grid; gap: 9px; background: transparent; padding: 0; margin-top: 18px; }
 #PingConnectWallet + .modal li {
-  border:1px solid var(--stroke); border-radius:13px;
-  background:var(--surface); padding:13px 15px;
+  border: 1px solid var(--stroke);
+  border-radius: 13px;
+  background: var(--bg-active);
+  padding: 13px 15px;
+  transition: background-color 0.16s, border-color 0.16s;
 }
-#PingConnectWallet + .modal li:hover { background:var(--raised); }
-#PingConnectWallet + .modal li:has(.bg-green-200) { border-color:var(--bright); background:var(--soft); }
-#PingConnectWallet + .modal li p { color:var(--text-main); font-size:15px; }
-#PingConnectWallet + .modal li img { width:32px; height:32px; border-radius:9px; margin-right:12px; }
-#PingConnectWallet + .modal img[src*="assets.leapwallet.io"] { content:url('./assets/wallets/leap.svg'); }
-#PingConnectWallet + .modal li .bg-green-200 { margin:0; background:var(--bright); color:#1e1105; }
-#PingConnectWallet + .modal .mt-8 { margin-top:22px; gap:8px; }
+#PingConnectWallet + .modal li:hover { background: var(--raised); }
+#PingConnectWallet + .modal li:has(.bg-green-200) { border-color: var(--bright); background: var(--soft); }
+#PingConnectWallet + .modal li p { color: var(--text-main); font-size: 15px; font-weight: 560; }
+#PingConnectWallet + .modal li img { width: 32px; height: 32px; border-radius: 9px; margin-right: 12px; }
+#PingConnectWallet + .modal img[src*="assets.leapwallet.io"] { content: url('./assets/wallets/leap.svg'); }
+#PingConnectWallet + .modal li .bg-green-200 { margin: 0; background: var(--bright); color: #1e1105; }
+#PingConnectWallet + .modal .mt-8 { margin-top: 22px; gap: 8px; }
 #PingConnectWallet + .modal .btn {
-  text-transform:none; font-size:14px; border-radius:11px; background:var(--raised);
-  border-color:var(--stroke); color:var(--text-main); min-height:44px; height:44px;
+  text-transform: none;
+  font-size: 14px;
+  border-radius: 12px;
+  background: var(--raised);
+  border: 1px solid var(--stroke);
+  color: var(--text-main);
+  min-height: 44px;
+  height: 44px;
 }
-#PingConnectWallet + .modal .btn-primary { background:var(--button-face); color:#1e1105; font-weight:680; border-color:transparent; box-shadow:var(--button-shadow); }
-#PingConnectWallet + .modal .btn:hover { filter:brightness(1.09); }
+#PingConnectWallet + .modal .btn-primary {
+  background: var(--button-face);
+  color: #1e1105;
+  font-weight: 680;
+  border-color: #ff9949;
+  box-shadow: var(--button-shadow);
+}
+#PingConnectWallet + .modal .btn:hover { filter: brightness(1.07); }
+
+/* TxDialog form controls (Delegate, Send, Transfer, Redelegate, Unbond, Withdraw, Vote, Deposit) */
+ping-tx-dialog .modal-box {
+  font-variant-numeric: tabular-nums;
+}
+
+ping-tx-dialog .modal-box .form-control {
+  margin-top: 14px;
+}
+
+ping-tx-dialog .modal-box .form-control:first-child {
+  margin-top: 0;
+}
+
+ping-tx-dialog .modal-box .label {
+  padding: 0 0 7px !important;
+  align-items: baseline;
+  gap: 8px;
+}
+
+ping-tx-dialog .modal-box .label-text {
+  font-size: 13px !important;
+  font-weight: 560 !important;
+  color: var(--text-secondary) !important;
+}
+
+ping-tx-dialog .modal-box a.label-text {
+  color: var(--accent) !important;
+  font-size: 12.5px !important;
+  font-weight: 620 !important;
+  cursor: pointer;
+}
+
+ping-tx-dialog .modal-box a.label-text:hover {
+  text-decoration: underline;
+}
+
+ping-tx-dialog .modal-box .label > span:last-child:not(.label-text),
+ping-tx-dialog .modal-box .label .text-sm {
+  font-size: 12.5px !important;
+  font-weight: 550;
+  color: var(--text-secondary) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+ping-tx-dialog .modal-box :is(.input, .select, .textarea) {
+  background-color: var(--bg-active) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--stroke) !important;
+  border-radius: 12px !important;
+  min-height: 46px !important;
+  font-size: 14px !important;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+  transition: border-color 0.16s, box-shadow 0.16s, background-color 0.16s;
+}
+
+ping-tx-dialog .modal-box :is(.input, .select) {
+  height: 46px !important;
+}
+
+ping-tx-dialog .modal-box :is(.input, .textarea)::placeholder {
+  color: var(--muted) !important;
+  opacity: 1 !important;
+}
+
+ping-tx-dialog .modal-box :is(.input, .select, .textarea):focus {
+  border-color: var(--bright) !important;
+  box-shadow: 0 0 0 3px rgba(255, 135, 57, 0.16) !important;
+  outline: none !important;
+}
+
+ping-tx-dialog .modal-box .form-control:first-child > input[type="text"][value^="dora1"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-size: 13px !important;
+  background-color: var(--track) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--line) !important;
+}
+
+ping-tx-dialog .modal-box option {
+  background-color: var(--surface);
+  color: var(--text-main);
+}
+
+ping-tx-dialog .modal-box :is(.join, .input-group) {
+  display: flex !important;
+  width: 100%;
+  flex-wrap: nowrap !important;
+  gap: 0 !important;
+}
+
+ping-tx-dialog .modal-box :is(.join, .input-group) > :first-child {
+  flex: 1 1 auto !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  border-right-color: transparent !important;
+}
+
+ping-tx-dialog .modal-box :is(.join, .input-group) > :last-child {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 104px;
+  max-width: 170px;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  background-color: var(--raised) !important;
+  font-weight: 650 !important;
+}
+
+ping-tx-dialog .modal-box :is(.join, .input-group) > :first-child:focus {
+  position: relative;
+  z-index: 2;
+  border-right-color: var(--bright) !important;
+}
+
+ping-tx-dialog .modal-box :is(.join, .input-group) > :last-child:focus {
+  position: relative;
+  z-index: 2;
+}
+
+ping-tx-dialog .modal-box :is(.text-error, .text-red-700, .dark\:text-red-300) {
+  color: var(--danger-ink) !important;
+  font-size: 12.5px !important;
+  margin-top: 6px !important;
+}
+
+ping-tx-dialog .modal-box .radio {
+  border-color: var(--muted) !important;
+  background-color: var(--bg-active);
+}
+
+ping-tx-dialog .modal-box .radio:checked {
+  border-color: var(--bright) !important;
+  box-shadow: 0 0 0 4px var(--bg-active) inset !important;
+  background-color: var(--bright) !important;
+}
+
+/* Advance options drawer */
+ping-tx-dialog .modal-box form.space-y-6 > div:not(.hidden) {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+}
+
+ping-tx-dialog .modal-box form.space-y-6 .form-control {
+  margin-top: 0;
+}
+
+ping-tx-dialog .modal-box form.space-y-6 p[role="status"] {
+  padding: 10px 12px !important;
+  border-radius: 10px;
+  background: var(--track);
+  border: 1px solid var(--line);
+  color: var(--text-secondary) !important;
+  font-size: 12.5px !important;
+  line-height: 1.5;
+}
+
+/* Loading / warning / error banners inside TxDialog */
+ping-tx-dialog .modal-box [role="status"]:has(.loading-xs) {
+  margin: 0 0 14px !important;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--track);
+  border: 1px solid var(--line);
+  color: var(--text-secondary) !important;
+  font-size: 13px;
+}
+
+ping-tx-dialog .modal-box [role="alert"].border-red-300 {
+  margin: 14px 0 !important;
+  padding: 14px 16px !important;
+  border-radius: 14px !important;
+  background: rgba(255, 107, 107, 0.08) !important;
+  border: 1px solid rgba(255, 151, 151, 0.3) !important;
+  color: var(--text-main) !important;
+  font-size: 13.5px;
+}
+
+ping-tx-dialog .modal-box [role="alert"].border-red-300 .btn {
+  margin-top: 12px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  border-radius: 10px !important;
+  text-transform: none !important;
+  background: var(--raised) !important;
+  border: 1px solid var(--stroke) !important;
+  color: var(--text-main) !important;
+}
+
+ping-tx-dialog .modal-box .alert.alert-error {
+  margin-top: 16px !important;
+  padding: 12px 14px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 107, 107, 0.1) !important;
+  border: 1px solid rgba(255, 151, 151, 0.3) !important;
+  color: var(--danger-ink) !important;
+  font-size: 13px !important;
+  line-height: 1.5;
+  box-shadow: none !important;
+}
+
+ping-tx-dialog .modal-box .previous-tx {
+  background: rgba(255, 135, 57, 0.08) !important;
+  border-color: rgba(255, 135, 57, 0.28) !important;
+  color: var(--text-main) !important;
+}
+
+ping-tx-dialog .modal-box .previous-tx p {
+  color: var(--text-secondary);
+}
+
+ping-tx-dialog .modal-box .previous-tx code {
+  background: var(--track) !important;
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+}
+
+/* Modal Footer (Advance checkbox + Send CTA) */
+ping-tx-dialog .modal-box .modal-action {
+  margin-top: 22px !important;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px;
+}
+
+ping-tx-dialog .modal-box .checkbox {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 6px !important;
+  border: 1.5px solid var(--muted) !important;
+  background-color: var(--bg-active) !important;
+}
+
+ping-tx-dialog .modal-box .checkbox:checked {
+  background-color: var(--bright) !important;
+  border-color: var(--bright) !important;
+}
+
+ping-tx-dialog .modal-box .modal-action label {
+  font-size: 13.5px !important;
+  font-weight: 560;
+  color: var(--text-secondary) !important;
+}
+
+ping-tx-dialog .modal-box .modal-action .btn.btn-primary {
+  text-transform: none !important;
+  min-width: 118px;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  font-weight: 680 !important;
+  letter-spacing: 0 !important;
+  background: var(--button-face) !important;
+  color: #1d1006 !important;
+  border: 1px solid #ff9949 !important;
+  box-shadow: var(--button-shadow) !important;
+}
+
+ping-tx-dialog .modal-box .modal-action .btn.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: var(--button-shadow), 0 5px 16px #f67b242b !important;
+}
+
+ping-tx-dialog .modal-box .modal-action .btn.btn-primary:disabled {
+  background: var(--raised) !important;
+  color: var(--muted) !important;
+  border: 1px solid var(--stroke) !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+/* Processing state (wallet / PQC signing prompt) */
+ping-tx-dialog .modal-box .py-10.text-center {
+  margin: 10px 0 4px !important;
+  padding: 28px 20px !important;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top, rgba(255, 145, 76, 0.09), transparent 65%), var(--bg-active);
+  border: 1px solid var(--stroke);
+}
+
+ping-tx-dialog .modal-box .py-10.text-center .loading {
+  color: var(--accent) !important;
+}
+
+ping-tx-dialog .modal-box .py-10.text-center h4 {
+  color: var(--text-main) !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+
+ping-tx-dialog .modal-box .py-10.text-center p {
+  margin-top: 8px !important;
+  color: var(--text-secondary) !important;
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+}
+
+/* Submitting / Waiting / Confirmed / Failed states */
+@keyframes tx-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes tx-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+ping-tx-dialog .modal-box .my-10 {
+  margin: 14px 0 !important;
+  padding: 24px 20px 18px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--stroke) !important;
+  background: var(--bg-active) !important;
+}
+
+/* Waiting for confirmation */
+ping-tx-dialog .modal-box .my-10:has(.text-amber-600) {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--stroke)) !important;
+  background: radial-gradient(ellipse at top, rgba(255, 145, 76, 0.11), transparent 66%), var(--bg-active) !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-amber-600)::before {
+  content: '';
+  display: block;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-top-color: var(--accent);
+  animation: tx-spin 0.9s linear infinite;
+}
+
+ping-tx-dialog .modal-box .my-10 .text-amber-600 {
+  margin: 0 0 16px !important;
+  font-size: 15.5px !important;
+  font-weight: 630 !important;
+  line-height: 1.5 !important;
+  color: var(--text-main) !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-amber-600) .flex.items-center.justify-between {
+  justify-content: center !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-amber-600) .flex.items-center.justify-between span {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px !important;
+  border-radius: 999px !important;
+  background: var(--soft) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--accent) !important;
+  font-size: 12px !important;
+  font-weight: 640 !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-amber-600) .flex.items-center.justify-between span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: tx-pulse 1.3s ease-in-out infinite;
+}
+
+/* Confirmed */
+ping-tx-dialog .modal-box .my-10:has(.text-green-500) {
+  border-color: color-mix(in srgb, var(--green) 34%, var(--stroke)) !important;
+  background: radial-gradient(ellipse at top, rgba(76, 217, 165, 0.12), transparent 66%), var(--bg-active) !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-green-500)::before {
+  content: '✓';
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 36%, transparent);
+}
+
+ping-tx-dialog .modal-box .my-10 .text-green-500 {
+  margin: 0 0 18px !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  color: var(--text-main) !important;
+}
+
+ping-tx-dialog .modal-box .my-10 .bg-green-100 {
+  height: 6px !important;
+  margin-bottom: 12px !important;
+  border-radius: 999px !important;
+  background: var(--track) !important;
+  overflow: hidden;
+}
+
+ping-tx-dialog .modal-box .my-10 .bg-green-400 {
+  background: linear-gradient(90deg, #2ec981, #5ef0a8) !important;
+  border-radius: 999px !important;
+  transition: width 0.35s var(--ease);
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-green-500) .flex.items-center.justify-between > div:first-child span {
+  padding: 4px 11px !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--green) 14%, transparent) !important;
+  color: var(--green) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-green-500) .flex.items-center.justify-between .text-right span {
+  color: var(--text-secondary) !important;
+  font-size: 12.5px !important;
+  font-weight: 640 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Failed */
+ping-tx-dialog .modal-box .my-10:has(.text-red-500) {
+  border-color: color-mix(in srgb, var(--danger-ink) 34%, var(--stroke)) !important;
+  background: radial-gradient(ellipse at top, rgba(255, 107, 107, 0.11), transparent 66%), var(--bg-active) !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-red-500)::before {
+  content: '✕';
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--danger-ink);
+  background: color-mix(in srgb, var(--danger-ink) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger-ink) 35%, transparent);
+}
+
+ping-tx-dialog .modal-box .my-10 .text-red-500 {
+  margin: 0 0 16px !important;
+  font-size: 14px !important;
+  line-height: 1.55 !important;
+  color: var(--danger-ink) !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-red-500) .flex.items-center.justify-between {
+  justify-content: center !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-red-500) .flex.items-center.justify-between span {
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--danger-ink) 14%, transparent) !important;
+  color: var(--danger-ink) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+}
+
+/* Transaction hash pill box */
+ping-tx-dialog .modal-box p.text-sm.break-all {
+  margin: 0 !important;
+  padding: 12px 14px !important;
+  border-radius: 12px !important;
+  background: var(--track) !important;
+  border: 1px solid var(--line) !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-size: 12.5px !important;
+  line-height: 1.6 !important;
+  color: var(--text-secondary) !important;
+  user-select: all;
+}
+
+/* Check status button */
+ping-tx-dialog .modal-box p.text-sm.break-all + button.btn.btn-sm {
+  margin-top: 12px !important;
+  width: 100%;
+  height: 38px !important;
+  min-height: 38px !important;
+  border-radius: 11px !important;
+  text-transform: none !important;
+  font-size: 13px !important;
+  font-weight: 620 !important;
+  background: var(--bg-active) !important;
+  border: 1px solid var(--stroke) !important;
+  color: var(--text-main) !important;
+}
+
+ping-tx-dialog .modal-box p.text-sm.break-all + button.btn.btn-sm:hover {
+  background: var(--raised) !important;
+  border-color: var(--muted) !important;
+}
+
+/* View Transaction CTA button */
+ping-tx-dialog .modal-box button.mt-6.btn.btn-outline.w-full {
+  margin-top: 16px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  border-radius: 12px !important;
+  text-transform: none !important;
+  font-size: 14px !important;
+  font-weight: 680 !important;
+  letter-spacing: 0 !important;
+  background: var(--raised) !important;
+  border: 1px solid var(--stroke) !important;
+  color: var(--text-main) !important;
+  box-shadow: inset 0 1px 0 var(--highlight) !important;
+}
+
+ping-tx-dialog .modal-box button.mt-6.btn.btn-outline.w-full:hover {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: var(--soft) !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-green-500) ~ button.mt-6.btn.btn-outline.w-full {
+  background: var(--button-face) !important;
+  border: 1px solid #ff9949 !important;
+  color: #1d1006 !important;
+  box-shadow: var(--button-shadow) !important;
+}
+
+ping-tx-dialog .modal-box .my-10:has(.text-green-500) ~ button.mt-6.btn.btn-outline.w-full:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  color: #1d1006 !important;
+  background: var(--button-face) !important;
+  box-shadow: var(--button-shadow), 0 5px 16px #f67b242b !important;
+}
+
+/* No wallet connected empty message */
+ping-tx-dialog .modal-box .text-center.h-16 {
+  display: grid;
+  place-items: center;
+  height: auto !important;
+  padding: 26px 16px;
+  border-radius: 14px;
+  background: var(--bg-active);
+  border: 1px solid var(--line);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
