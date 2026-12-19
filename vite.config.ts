@@ -45,12 +45,14 @@ export default defineConfig(({ mode }) => ({
         server.middlewares.use('/api/wallet', require('./api/wallet.cjs'));
         server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
         server.middlewares.use('/api/dora-week', require('./api/dora-week.cjs'));
+        server.middlewares.use('/api/ibc-relayers', require('./api/ibc-relayers.cjs'));
       },
       configurePreviewServer(server) {
         if (mode === 'dev') server.middlewares.use('/api/home-blocks', require('./api/home-blocks.cjs'));
         server.middlewares.use('/api/wallet', require('./api/wallet.cjs'));
         server.middlewares.use('/api/dora-price', require('./api/dora-price.cjs'));
         server.middlewares.use('/api/dora-week', require('./api/dora-week.cjs'));
+        server.middlewares.use('/api/ibc-relayers', require('./api/ibc-relayers.cjs'));
       },
     },
     {

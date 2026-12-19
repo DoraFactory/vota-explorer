@@ -135,6 +135,11 @@ const topologyNodes = computed<TopologyNode[]>(() => {
   return [...buildSide(left, 'left'), ...buildSide(right, 'right')];
 });
 
+function shortenAddr(addr?: string) {
+  if (!addr || addr.length <= 18) return addr || '—';
+  return `${addr.slice(0, 10)}…${addr.slice(-6)}`;
+}
+
 function selectRoute(connId: string) {
   ibcStore.showConnection(connId);
 }
@@ -163,6 +168,16 @@ function selectRoute(connId: string) {
           <span class="live-num">{{ ibcStore.activeConnections.length }}</span>
           <span class="stat-sub">/ {{ ibcStore.openChannelConnections.length }}</span>
         </dd>
+        <div v-if="ibcStore.activeRelayerOperators.length" class="stat-tags">
+          <span v-for="op in ibcStore.activeRelayerOperators" :key="op.address" class="stat-tag">
+            <i></i>{{ op.operator || shortenAddr(op.address) }}
+          </span>
+        </div>
+        <div v-else-if="ibcStore.activeConnections.length" class="stat-tags">
+          <span v-for="c in ibcStore.activeConnections" :key="c.connection.id" class="stat-tag">
+            <i></i>{{ c.peer.name }}
+          </span>
+        </div>
       </div>
       <div>
         <dt><Glyph name="lock" />{{ $t('ibc.escrowed_dora') }}</dt>
@@ -273,6 +288,64 @@ function selectRoute(connId: string) {
       </div>
     </section>
 
+    <!-- Active Relayer Operators -->
+    <section v-if="ibcStore.activeRelayerOperators.length || ibcStore.relayersLoading" class="v-card ibc-relayers">
+      <header class="v-card-head relayer-head">
+        <div>
+          <h2>{{ $t('ibc.relayer_operators') }}</h2>
+          <p class="topo-sub">{{ $t('ibc.relayer_subtitle') }}</p>
+        </div>
+        <span v-if="ibcStore.activeRelayerOperators.length" class="stat-pill ok">
+          {{ ibcStore.activeRelayerOperators.length }} Live
+        </span>
+      </header>
+
+      <div v-if="!ibcStore.activeRelayerOperators.length && ibcStore.relayersLoading" class="relayer-loading">
+        {{ $t('ibc.loading_relayers') }}
+      </div>
+      <div v-else class="relayer-grid">
+        <div v-for="op in ibcStore.activeRelayerOperators" :key="op.address" class="relayer-card">
+          <div class="rel-top">
+            <div class="rel-identity">
+              <span class="rel-dot" aria-hidden="true"></span>
+              <div>
+                <strong>{{ op.operator || shortenAddr(op.address) }}</strong>
+                <RouterLink :to="`/${chain}/account/${op.address}`" class="rel-addr font-mono" :title="op.address">
+                  {{ shortenAddr(op.address) }} ↗
+                </RouterLink>
+              </div>
+            </div>
+            <span v-if="op.software" class="rel-sw font-mono">{{ op.software }}</span>
+          </div>
+
+          <div class="rel-routes">
+            <button
+              v-for="r in op.routes"
+              :key="r.clientId"
+              type="button"
+              class="rel-route-pill"
+              :class="{ active: selectedConnId === r.connectionId }"
+              @click="selectRoute(r.connectionId)"
+            >
+              <i :style="{ background: r.peer.color }"></i>
+              <span>{{ r.peer.name }}</span>
+              <em v-if="r.channelId" class="font-mono">{{ r.channelId }}</em>
+            </button>
+          </div>
+
+          <div class="rel-foot">
+            <span>
+              {{ $t('ibc.last_update') }}:
+              <RouterLink :to="`/${chain}/block/${op.lastHeight}`" class="rel-block font-mono">
+                #{{ op.lastHeight.toLocaleString() }}
+              </RouterLink>
+            </span>
+            <span class="rel-count">{{ $t('ibc.recent_updates', { count: op.updates }) }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Filterable Connection Cards + By ID Lookup -->
     <section class="v-card ibc-picker">
       <div class="picker-head">
@@ -370,6 +443,12 @@ function selectRoute(connId: string) {
             <span class="conn-chip font-mono">{{ item.connection.id }}</span>
           </div>
 
+          <div v-if="item.relayers.length" class="rc-relayer">
+            <span>{{ $t('ibc.relayer_label') }}</span>
+            <strong class="truncate">{{ item.relayers[0].operator || shortenAddr(item.relayers[0].address) }}</strong>
+            <em v-if="item.relayers[0].software" class="font-mono">{{ item.relayers[0].software }}</em>
+          </div>
+
           <div class="rc-metrics">
             <div>
               <span>{{ $t('ibc.escrow_balance') }}</span>
@@ -413,7 +492,7 @@ function selectRoute(connId: string) {
   padding-inline: clamp(16px, 2.2vw, 32px);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   border-inline-start: 1px solid var(--stroke);
   min-width: 0;
 }
@@ -453,6 +532,142 @@ function selectRoute(connId: string) {
   color: var(--green);
   background: color-mix(in srgb, var(--green) 14%, transparent);
 }
+.stat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.stat-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-active);
+  border: 1px solid var(--stroke);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat-tag i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--green);
+  flex: none;
+}
+
+/* Active Relayers Section */
+.ibc-relayers { overflow: hidden; }
+.relayer-head {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.relayer-head h2 { font-size: 17px; font-weight: 700; }
+.relayer-loading { padding: 24px; text-align: center; font-size: 13.5px; color: var(--muted); }
+.relayer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px 24px 22px;
+}
+.relayer-card {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--bg-active);
+  border: 1px solid var(--stroke);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rel-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rel-identity { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.rel-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px rgba(76, 217, 165, 0.7);
+  flex: none;
+}
+.rel-identity strong { display: block; font-size: 15px; font-weight: 700; color: var(--text-main); line-height: 1.3; }
+.rel-addr { display: inline-block; margin-top: 2px; font-size: 12px; color: var(--accent); }
+.rel-addr:hover { text-decoration: underline; }
+.rel-sw {
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  white-space: nowrap;
+}
+.rel-routes { display: flex; flex-wrap: wrap; gap: 8px; }
+.rel-route-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.rel-route-pill i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.rel-route-pill em { font-style: normal; font-size: 11px; color: var(--muted); }
+.rel-route-pill:hover, .rel-route-pill.active {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.rel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.rel-block { color: var(--accent); font-weight: 600; }
+.rel-block:hover { text-decoration: underline; }
+.rel-count { color: var(--muted); }
+
+.rc-relayer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--track);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  min-width: 0;
+}
+.rc-relayer span { color: var(--muted); flex: none; }
+.rc-relayer strong { color: var(--text-main); font-weight: 620; flex: 1; min-width: 0; }
+.rc-relayer em { font-style: normal; font-size: 10.5px; color: var(--green); flex: none; }
 
 /* Topology Card */
 .ibc-topology { overflow: hidden; }
@@ -594,6 +809,7 @@ function selectRoute(connId: string) {
 @media (max-width: 820px) {
   .ibc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; padding: 18px 0; }
   .ibc-stats > div:nth-child(odd) { border: none; }
+  .relayer-grid { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 18px; }
 }
 @media (max-width: 640px) {
   .ibc-picker { padding: 16px; }

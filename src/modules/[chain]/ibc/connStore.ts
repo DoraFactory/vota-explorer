@@ -1,4 +1,6 @@
 import { defineStore } from 'pinia';
+import { fromBase64 } from '@cosmjs/encoding';
+import { decodeTxRaw } from '@cosmjs/proto-signing';
 import { useBlockchain } from '@/stores';
 import { PageRequest, type Channel, type ClientState, type Coin, type Connection } from '@/types';
 import router from '@/router';
@@ -46,6 +48,50 @@ export interface ChannelMetric {
   escrowBalances: Coin[];
 }
 
+export interface RelayerEntry {
+  address: string;
+  operator: string;
+  software: string;
+  memo: string;
+  lastHeight: number;
+  lastTxHash: string;
+  updates: number;
+}
+
+export interface RelayerGroup {
+  address: string;
+  operator: string;
+  software: string;
+  lastHeight: number;
+  updates: number;
+  routes: {
+    connectionId: string;
+    clientId: string;
+    chainId: string;
+    peer: PeerMeta;
+    channelId: string;
+  }[];
+}
+
+function parseRelayerMemo(memo?: string) {
+  const clean = (memo || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return { operator: '', software: '' };
+  const withoutUrl = clean.replace(/\s*\(https?:\/\/[^)]+\)/gi, '').trim();
+  const parts = withoutUrl.split('|').map((s) => s.trim()).filter(Boolean);
+  let operator = '';
+  let software = '';
+  for (const part of parts) {
+    const sw = part.match(/\b(hermes|rly|relayer-go|ts-relayer|ibc-go)\s*v?([0-9]+(?:\.[0-9]+){1,2})/i);
+    if (sw && !software) {
+      software = `${sw[1].toLowerCase()} ${sw[2]}`;
+    } else if (!operator) {
+      operator = part;
+    }
+  }
+  if (!operator && !software) operator = withoutUrl.slice(0, 48);
+  return { operator, software };
+}
+
 export interface EnrichedConnection {
   connection: Connection;
   clientId: string;
@@ -57,6 +103,7 @@ export interface EnrichedConnection {
   openChannels: Channel[];
   packetsSent: number;
   escrowedNative: bigint;
+  relayers: RelayerEntry[];
 }
 
 export const useIBCModule = defineStore('module-ibc', {
@@ -70,6 +117,8 @@ export const useIBCModule = defineStore('module-ibc', {
     clientStates: {} as Record<string, ClientState>,
     clientStatuses: {} as Record<string, string>,
     channelMetrics: {} as Record<string, ChannelMetric>,
+    relayersByClient: {} as Record<string, RelayerEntry[]>,
+    relayersLoading: false,
   }),
   getters: {
     chain() {
@@ -121,6 +170,7 @@ export const useIBCModule = defineStore('module-ibc', {
             openChannels: openChs,
             packetsSent,
             escrowedNative,
+            relayers: state.relayersByClient[conn.client_id] || [],
           };
         });
 
@@ -167,6 +217,42 @@ export const useIBCModule = defineStore('module-ibc', {
     activePeerCount(): number {
       return this.peerNodes.filter((n) => n.clientStatus === 'Active').length;
     },
+    /** Aggregated active relayer operators across all active IBC clients. */
+    activeRelayerOperators(): RelayerGroup[] {
+      const byAddr = new Map<string, RelayerGroup>();
+      for (const item of this.activeConnections) {
+        const list = item.relayers || [];
+        for (const r of list) {
+          const existing = byAddr.get(r.address);
+          const routeEntry = {
+            connectionId: item.connection.id,
+            clientId: item.clientId,
+            chainId: item.chainId,
+            peer: item.peer,
+            channelId: item.openChannels[0]?.channel_id || '',
+          };
+          if (!existing) {
+            byAddr.set(r.address, {
+              address: r.address,
+              operator: r.operator,
+              software: r.software,
+              lastHeight: r.lastHeight,
+              updates: r.updates,
+              routes: [routeEntry],
+            });
+          } else {
+            existing.updates += r.updates;
+            if (r.lastHeight > existing.lastHeight) existing.lastHeight = r.lastHeight;
+            if (!existing.operator && r.operator) existing.operator = r.operator;
+            if (!existing.software && r.software) existing.software = r.software;
+            if (!existing.routes.some((x) => x.clientId === item.clientId)) {
+              existing.routes.push(routeEntry);
+            }
+          }
+        }
+      }
+      return Array.from(byAddr.values()).sort((a, b) => b.lastHeight - a.lastHeight);
+    },
   },
   actions: {
     async loadTopology(force = false) {
@@ -183,6 +269,7 @@ export const useIBCModule = defineStore('module-ibc', {
         this.clientStates = {};
         this.clientStatuses = {};
         this.channelMetrics = {};
+        this.relayersByClient = {};
       }
 
       try {
@@ -284,10 +371,114 @@ export const useIBCModule = defineStore('module-ibc', {
           };
           await Promise.all(Array.from({ length: 4 }, worker));
         })();
+
+        // 3. Discover live relayer operators via edge-cached /api/ibc-relayers (with local RPC fallback).
+        void this.loadRelayers(endpoint);
       } catch {
         this.error = true;
       } finally {
         this.loading = false;
+      }
+    },
+    async loadRelayers(endpoint: string) {
+      if (this.relayersLoading) return;
+      const network = this.chain.chainName;
+      if (!network) return;
+      this.relayersLoading = true;
+      try {
+        let byClient: Record<string, RelayerEntry[]> | null = null;
+        try {
+          const res = await fetch('/api/ibc-relayers?network=' + encodeURIComponent(network), {
+            signal: AbortSignal.timeout(22000),
+          });
+          const ct = res.headers.get('content-type') || '';
+          if (res.ok && ct.includes('application/json')) {
+            const json = await res.json();
+            if (json && typeof json.byClient === 'object') byClient = json.byClient;
+          }
+        } catch { /* fallback below for local dev */ }
+
+        if (!byClient) {
+          const rpc = this.chain.current?.endpoints?.rpc?.[0]?.address?.replace(/\/$/, '');
+          if (rpc) {
+            const statusJson = await fetch(rpc + '/status', { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+            const latest = Number(statusJson?.result?.sync_info?.latest_block_height || 0);
+            if (latest > 0) {
+              const start = Math.max(1, latest - 80000);
+              const url = new URL(rpc + '/tx_search');
+              url.search = new URLSearchParams({
+                query: `"tx.height>=${start} AND tx.height<=${latest}"`,
+                order_by: '"desc"',
+                page: '1',
+                per_page: '80',
+                prove: 'false',
+              }).toString();
+              const txJson = await fetch(url, { signal: AbortSignal.timeout(25000) }).then((r) => r.json());
+              const txs = Array.isArray(txJson?.result?.txs) ? txJson.result.txs : [];
+              const mapByClient = new Map<string, Map<string, RelayerEntry>>();
+              for (const tx of txs) {
+                const events = tx?.tx_result?.events || [];
+                const clientIds = new Set<string>();
+                for (const ev of events) {
+                  if (ev.type === 'update_client' && Array.isArray(ev.attributes)) {
+                    const cid = ev.attributes.find((a: any) => a.key === 'client_id')?.value;
+                    if (cid && /^07-tendermint-\d+$/.test(cid)) clientIds.add(cid);
+                  }
+                }
+                if (!clientIds.size) continue;
+                let address = '';
+                for (const ev of events) {
+                  if (ev.type === 'tx' && Array.isArray(ev.attributes)) {
+                    const payer = ev.attributes.find((a: any) => a.key === 'fee_payer')?.value;
+                    if (payer) { address = payer; break; }
+                  }
+                }
+                if (!address) {
+                  for (const ev of events) {
+                    if (ev.type === 'message' && Array.isArray(ev.attributes)) {
+                      const sender = ev.attributes.find((a: any) => a.key === 'sender')?.value;
+                      if (sender) { address = sender; break; }
+                    }
+                  }
+                }
+                if (!address) continue;
+                let memo = '';
+                try { memo = decodeTxRaw(fromBase64(tx.tx)).body.memo || ''; } catch { /* ignore */ }
+                const { operator, software } = parseRelayerMemo(memo);
+                const height = Number(tx.height || 0);
+                const txhash = String(tx.hash || '').toUpperCase();
+                for (const cid of clientIds) {
+                  const m = mapByClient.get(cid) || new Map<string, RelayerEntry>();
+                  const prev = m.get(address);
+                  if (!prev) {
+                    m.set(address, { address, operator, software, memo, lastHeight: height, lastTxHash: txhash, updates: 1 });
+                  } else {
+                    prev.updates += 1;
+                    if (height > prev.lastHeight) {
+                      prev.lastHeight = height;
+                      prev.lastTxHash = txhash;
+                      if (operator) prev.operator = operator;
+                      if (software) prev.software = software;
+                      if (memo) prev.memo = memo;
+                    }
+                  }
+                  mapByClient.set(cid, m);
+                }
+              }
+              byClient = {};
+              for (const [cid, m] of mapByClient.entries()) {
+                byClient[cid] = Array.from(m.values()).sort((a, b) => b.lastHeight - a.lastHeight);
+              }
+            }
+          }
+        }
+
+        if (byClient && this.chain.endpoint?.address === endpoint) {
+          this.relayersByClient = byClient;
+        }
+      } catch { /* relayer discovery is best-effort */ }
+      finally {
+        this.relayersLoading = false;
       }
     },
     showConnection(connId?: string | number) {

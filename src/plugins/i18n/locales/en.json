@@ -389,7 +389,13 @@
     "no_channels": "No channels opened on this connection yet.",
     "no_txs": "No IBC packet transactions found for this channel.",
     "loading_routes": "Loading on-chain IBC routes…",
-    "select_connection": "Select a connection above to inspect its channels and client state."
+    "select_connection": "Select a connection above to inspect its channels and client state.",
+    "relayer_operators": "Active Relayer Operators",
+    "relayer_subtitle": "Live IBC relayers signing recent client updates on-chain",
+    "relayer_label": "Relayer",
+    "last_update": "Last update",
+    "recent_updates": "{count} updates",
+    "loading_relayers": "Discovering active relayers from recent on-chain updates…"
   },
   "staking": {
     "delegators": "Delegators",
