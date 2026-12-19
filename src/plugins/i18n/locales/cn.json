@@ -390,7 +390,13 @@
     "no_channels": "该连接下暂无已开通通道。",
     "no_txs": "该通道暂未查到跨链数据包交易记录。",
     "loading_routes": "正在加载链上 IBC 连接…",
-    "select_connection": "请选择上方任意 IBC 连接查看通道与轻客户端详情。"
+    "select_connection": "请选择上方任意 IBC 连接查看通道与轻客户端详情。",
+    "relayer_operators": "活跃中继器（Relayers）",
+    "relayer_subtitle": "近期在链上持续提交轻客户端更新（UpdateClient）的活跃中继节点",
+    "relayer_label": "中继器",
+    "last_update": "最近更新",
+    "recent_updates": "近期 {count} 次更新",
+    "loading_relayers": "正在从近期链上记录识别活跃中继器…"
   },
   "staking": {
     "delegators": "委托人",

@@ -6370,6 +6370,131 @@ function requiresPqc(s) {
 function sameHash(a, b) {
   return typeof a === "string" && typeof b === "string" && /^[0-9a-f]{64}$/i.test(a) && a.toUpperCase() === b.toUpperCase();
 }
+function canonicalJson(value) {
+  if (typeof value === "bigint") return JSON.stringify(value.toString());
+  if (value instanceof Uint8Array) return JSON.stringify(b64(value));
+  if (Array.isArray(value)) return "[" + value.map((v) => canonicalJson(v === void 0 ? null : v)).join(",") + "]";
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value).filter((k) => value[k] !== void 0).sort();
+    return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalJson(value[k])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+var SHA256_K2 = new Uint32Array([
+  1116352408,
+  1899447441,
+  3049323471,
+  3921009573,
+  961987163,
+  1508970993,
+  2453635748,
+  2870763221,
+  3624381080,
+  310598401,
+  607225278,
+  1426881987,
+  1925078388,
+  2162078206,
+  2614888103,
+  3248222580,
+  3835390401,
+  4022224774,
+  264347078,
+  604807628,
+  770255983,
+  1249150122,
+  1555081692,
+  1996064986,
+  2554220882,
+  2821834349,
+  2952996808,
+  3210313671,
+  3336571891,
+  3584528711,
+  113926993,
+  338241895,
+  666307205,
+  773529912,
+  1294757372,
+  1396182291,
+  1695183700,
+  1986661051,
+  2177026350,
+  2456956037,
+  2730485921,
+  2820302411,
+  3259730800,
+  3345764771,
+  3516065817,
+  3600352804,
+  4094571909,
+  275423344,
+  430227734,
+  506948616,
+  659060556,
+  883997877,
+  958139571,
+  1322822218,
+  1537002063,
+  1747873779,
+  1955562222,
+  2024104815,
+  2227730452,
+  2361852424,
+  2428436474,
+  2756734187,
+  3204031479,
+  3329325298
+]);
+function sha256HexSync(bytes2) {
+  const bitLen2 = bytes2.length * 8;
+  const padded = new Uint8Array(bytes2.length + 9 + 63 & ~63);
+  padded.set(bytes2);
+  padded[bytes2.length] = 128;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 8, Math.floor(bitLen2 / 4294967296), false);
+  view.setUint32(padded.length - 4, bitLen2 >>> 0, false);
+  const h = new Uint32Array([1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]);
+  const w = new Uint32Array(64);
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = (w[i - 15] >>> 7 | w[i - 15] << 25) ^ (w[i - 15] >>> 18 | w[i - 15] << 14) ^ w[i - 15] >>> 3;
+      const s1 = (w[i - 2] >>> 17 | w[i - 2] << 15) ^ (w[i - 2] >>> 19 | w[i - 2] << 13) ^ w[i - 2] >>> 10;
+      w[i] = w[i - 16] + s0 + w[i - 7] + s1 >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const S1 = (e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7);
+      const ch = e & f ^ ~e & g;
+      const t1 = hh + S1 + ch + SHA256_K2[i] + w[i] >>> 0;
+      const S0 = (a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10);
+      const maj = a & b ^ a & c ^ b & c;
+      const t2 = S0 + maj >>> 0;
+      hh = g;
+      g = f;
+      f = e;
+      e = d + t1 >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = t1 + t2 >>> 0;
+    }
+    h[0] = h[0] + a >>> 0;
+    h[1] = h[1] + b >>> 0;
+    h[2] = h[2] + c >>> 0;
+    h[3] = h[3] + d >>> 0;
+    h[4] = h[4] + e >>> 0;
+    h[5] = h[5] + f >>> 0;
+    h[6] = h[6] + g >>> 0;
+    h[7] = h[7] + hh >>> 0;
+  }
+  return Array.from(h, (x) => x.toString(16).padStart(8, "0")).join("").toUpperCase();
+}
+function requestDigest(transaction) {
+  const canonical2 = canonicalJson({ messages: transaction?.messages ?? [], memo: transaction?.memo ?? "" });
+  return sha256HexSync(new TextEncoder().encode(canonical2));
+}
 function supportsCurrentSigner(capabilities) {
   return capabilities?.version === 1 && capabilities.cancelRecoveryDuringPause === true && capabilities.exportRequiresPassword === true && Array.isArray(capabilities.actions) && capabilities.actions.includes("cancelRecovery") && Array.isArray(capabilities.algorithms) && [1, 2].every((id2) => capabilities.algorithms.includes(id2)) && Array.isArray(capabilities.backupVersions) && Array.isArray(capabilities.encryptedBackupVersions) && [7, 9].every((v) => capabilities.backupVersions.includes(v) && capabilities.encryptedBackupVersions.includes(v));
 }
@@ -6537,7 +6662,7 @@ var ExplorerCoordinator = class {
   }
   // Already inside the account lock. Never report a previous receipt through
   // the new request's hash, progress or completion callbacks.
-  async stopForPrevious(owner, prior, guard) {
+  async stopForPrevious(owner, prior, guard, currentRequestDigest) {
     if (prior.owner !== owner || prior.chainId !== SIGNER_NETWORK.chainId || prior.networkId !== SIGNER_NETWORK.networkId || typeof prior.txhash !== "string" || !/^[0-9a-f]{64}$/i.test(prior.txhash)) throw Error("Invalid pending transaction record");
     let receipt;
     try {
@@ -6547,6 +6672,9 @@ var ExplorerCoordinator = class {
     guard();
     if (receipt && sameHash(this.pending(owner)?.txhash, prior.txhash)) this.persist(owner, null);
     const state = receipt?.state ?? "pending";
+    if (state === "confirmed" && prior.kind === "classic" && prior.broadcastAccepted === true && typeof prior.requestDigest === "string" && typeof currentRequestDigest === "string" && prior.requestDigest !== currentRequestDigest) {
+      return;
+    }
     const message = state === "pending" ? "is still pending" : "was " + state;
     throw Object.assign(
       Error("Previous transaction " + message + ". This transaction was not sent. Review the previous hash before continuing: " + prior.txhash),
@@ -6590,7 +6718,7 @@ var ExplorerCoordinator = class {
     return account;
   }
   async withAccount(owner, work, assertActive = () => {
-  }, cancel = false) {
+  }, cancel = false, currentRequestDigest) {
     if (!this.locks) throw Error("Use a browser with account-lock support");
     const accountGuard = this.capture(owner);
     const guard = () => {
@@ -6602,7 +6730,7 @@ var ExplorerCoordinator = class {
       if (!lock) throw Error("Another tab is preparing a transaction for this account");
       guard();
       const prior = !cancel && this.pending(owner);
-      if (prior) return this.stopForPrevious(owner, prior, guard);
+      if (prior) await this.stopForPrevious(owner, prior, guard, currentRequestDigest);
       return work(guard);
     });
   }
@@ -6627,6 +6755,7 @@ var ExplorerCoordinator = class {
     assertActive();
     if (input.chainId !== SIGNER_NETWORK.chainId) return classic();
     const transaction = structuredClone(input), owner = transaction.signerAddress;
+    const digest = requestDigest(transaction);
     return this.withAccount(owner, async (guard) => {
       this.progress("checking");
       const state = await this.chain.snapshot(owner);
@@ -6655,7 +6784,7 @@ var ExplorerCoordinator = class {
           if (attempted) throw Error("Repeated broadcast refused");
           onBroadcast(details.hash);
           guard();
-          this.persist(owner, { owner, chainId: SIGNER_NETWORK.chainId, networkId: SIGNER_NETWORK.networkId, kind: "classic", accountNumber: accountNumberOf(latest.info), sequence: details.sequence, timeoutHeight: deadline, txhash: details.hash, state: "pending" });
+          this.persist(owner, { owner, chainId: SIGNER_NETWORK.chainId, networkId: SIGNER_NETWORK.networkId, kind: "classic", accountNumber: accountNumberOf(latest.info), sequence: details.sequence, timeoutHeight: deadline, txhash: details.hash, state: "pending", requestDigest: digest });
           attempted = true;
           guard();
         }
@@ -6664,8 +6793,10 @@ var ExplorerCoordinator = class {
         const response = await classic(checkpoint);
         guard();
         const r = txResult(response.tx_response);
-        if (!sameHash(r.txhash, this.pending(owner)?.txhash)) throw Error("Broadcast hash mismatch");
+        const current = this.pending(owner);
+        if (!sameHash(r.txhash, current?.txhash)) throw Error("Broadcast hash mismatch");
         if (r.state === "rejected") this.persist(owner, null);
+        else this.persist(owner, { ...current, broadcastAccepted: true });
         this.receipt(r);
         this.progress(r.state);
         return { ...response, tx_response: r };
@@ -6689,7 +6820,7 @@ var ExplorerCoordinator = class {
         }
         throw e;
       }
-    }, assertActive);
+    }, assertActive, false, digest);
   }
   async hybrid(intent, guard, onBroadcast = () => {
   }, state) {

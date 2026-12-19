@@ -25,6 +25,9 @@ const peer = computed(() => peerMeta(clientState.value?.client_state?.chain_id))
 const resolvedStatus = computed(() => {
   return clientStatus.value || (conn.value.client_id ? ibcStore.clientStatuses[conn.value.client_id] : '') || '';
 });
+const activeRelayers = computed(() => {
+  return conn.value.client_id ? ibcStore.relayersByClient[conn.value.client_id] || [] : [];
+});
 
 const loadingTxs = ref(false);
 const txs = ref({} as PaginatedTxs);
@@ -159,6 +162,14 @@ function shorten(text: string, head = 12, tail = 8) {
         <svg viewBox="0 0 120 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M6 9h108l-7-6M114 17H6l7 6" />
         </svg>
+        <RouterLink
+          v-if="activeRelayers.length"
+          :to="`/${chain}/account/${activeRelayers[0].address}`"
+          class="bridge-relayer"
+          :title="activeRelayers[0].memo || activeRelayers[0].address"
+        >
+          {{ $t('ibc.relayer_label') }}: <strong>{{ activeRelayers[0].operator || shorten(activeRelayers[0].address, 8, 6) }}</strong>
+        </RouterLink>
       </div>
 
       <div class="endpoint right">
@@ -432,6 +443,17 @@ function shorten(text: string, head = 12, tail = 8) {
 .bridge-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--text-secondary); }
 .bridge-mid svg { width: 104px; height: 22px; color: var(--accent); opacity: 0.85; }
 .bridge-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.bridge-relayer {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-active);
+  border: 1px solid var(--stroke);
+  white-space: nowrap;
+}
+.bridge-relayer strong { color: var(--accent); font-weight: 640; }
+.bridge-relayer:hover { border-color: var(--accent); }
 
 .state-pill {
   display: inline-flex;

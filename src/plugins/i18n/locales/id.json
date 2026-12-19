@@ -391,7 +391,13 @@
       "no_channels": "Belum ada saluran terbuka pada koneksi ini.",
       "no_txs": "Tidak ada transaksi paket IBC pada saluran ini.",
       "loading_routes": "Memuat rute IBC on-chain…",
-      "select_connection": "Pilih koneksi di atas untuk melihat detail saluran dan klien."
+      "select_connection": "Pilih koneksi di atas untuk melihat detail saluran dan klien.",
+      "relayer_operators": "Operator Relayer Aktif",
+      "relayer_subtitle": "Relayer IBC aktif yang menandatangani pembaruan klien on-chain terbaru",
+      "relayer_label": "Relayer",
+      "last_update": "Pembaruan terakhir",
+      "recent_updates": "{count} pembaruan",
+      "loading_relayers": "Mendeteksi relayer aktif dari transaksi on-chain terbaru…"
     },
     "staking": {
       "delegators": "Delegator",
