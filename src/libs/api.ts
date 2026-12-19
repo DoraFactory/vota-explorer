@@ -174,12 +174,24 @@ export const DEFAULT: RequestRegistry = {
     url: "/ibc/core/channel/v1/channels/{channel_id}/ports/{port_id}/next_sequence",
     adapter,
   },
+  ibc_core_channel_channels_next_sequence_send: {
+    url: "/ibc/core/channel/v1/channels/{channel_id}/ports/{port_id}/next_sequence_send",
+    adapter,
+  },
   ibc_core_channel_channels_acknowledgements: {
     url: "/ibc/core/channel/v1/channels/{channel_id}/ports/{port_id}/packet_acknowledgements",
     adapter,
   },
   ibc_core_channel_connections_channels: {
     url: "/ibc/core/channel/v1/connections/{connection_id}/channels",
+    adapter,
+  },
+  ibc_core_client_states: {
+    url: "/ibc/core/client/v1/client_states",
+    adapter,
+  },
+  ibc_core_client_status: {
+    url: "/ibc/core/client/v1/client_status/{client_id}",
     adapter,
   },
   ibc_core_connection_connections: {
